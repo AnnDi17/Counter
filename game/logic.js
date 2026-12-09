@@ -1,298 +1,291 @@
-// Rules for the night bath. A pale guest is only safe outside the lantern.
+// Night-bath quest. The name washed off the ticket; the bathhouse gives it back
+// only if the night's work is finished before the lanterns die.
 
-export const TICKETS = 4;
-export const COMBO_MAX = 8;
-export const COMBO_WINDOW = 2.2;
-export const INVULN = 0.8;
-export const WARM_POINTS = 10;
-export const PALE_POINTS = 25;
-export const SIM_CAP = 0.25;
+export const LANTERNS = 3;
+export const COALS_NEEDED = 3;
 
-const SUBSTEP = 1 / 60;
-
-const WARMS = [
-  { color: "#e2a15c", light: "#ffd7a8", shade: "#8a4e2a", shape: "round" },
-  { color: "#8aa57a", light: "#d5e6c6", shade: "#3d5340", shape: "round" },
-  { color: "#d08a7e", light: "#f3d2cb", shade: "#7a403c", shape: "small" },
-  { color: "#d7c4a4", light: "#f4ead4", shade: "#7a6548", shape: "tall" },
+export const GUESTS = [
+  { id: "frog", name: "Лягушка", need: "heat", ask: "жар" },
+  { id: "radish", name: "Редька", need: "herb", ask: "травы" },
+  { id: "child", name: "Малыш", need: "quiet", ask: "пустая" },
+  { id: "pale", name: "Бледный", need: "quiet", ask: "золото" },
 ];
 
-const PALE = {
-  color: "#1c1e24",
-  light: "#3a3e48",
-  shade: "#0c0d11",
-  shape: "mask",
-  mask: "#f4f1ea",
-  warn: "мимо",
+export const BATHS = ["heat", "herb", "quiet", "gold"];
+
+const PLACE_NAMES = {
+  gate: "Мост",
+  boiler: "Котёл",
+  hall: "Зал",
+  tub: "Чан",
+  kitchen: "Кухня",
+  dock: "Причал",
 };
 
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function random() {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+export function placeName(id) {
+  return PLACE_NAMES[id] || id;
 }
 
-export function gateY(h) {
-  return Math.round(Math.min(h * 0.4, Math.max(128, h * 0.28)));
-}
-
-// The bathhouse stays a phone-width stage. Wider windows get sea around it.
 export function stageOf(w) {
   const width = Math.min(w, 440);
   const left = (w - width) / 2;
   return { left, right: left + width, width };
 }
 
-export function welcomeRadius(w) {
-  return Math.max(52, Math.min(96, stageOf(w).width * 0.16));
+function makeTub(bell) {
+  return [
+    { id: "wheel", kind: "junk", name: "колесо", hook: null, buried: false, out: false },
+    { id: "boot", kind: "junk", name: "сапог", hook: "wheel", buried: false, out: false },
+    { id: "slip", kind: "junk", name: "табличка", hook: "boot", buried: !bell, out: false, slip: true },
+    { id: "lump", kind: "flesh", name: "бок", hook: null, buried: false, out: false },
+    { id: "ridge", kind: "flesh", name: "плечо", hook: null, buried: false, out: false },
+  ];
 }
 
-function trackBounds(w) {
-  const stage = stageOf(w);
-  const inset = Math.min(28, stage.width * 0.12);
-  return { min: stage.left + inset, max: stage.right - inset };
-}
-
-export function approachSpeed(h, elapsed) {
-  const t = Math.min(1, Math.max(0, elapsed) / 80);
-  return h * (0.08 + 0.12 * t);
-}
-
-export function spawnGap(elapsed) {
-  const t = Math.min(1, Math.max(0, elapsed) / 80);
-  return 1.7 - t * 0.95;
-}
-
-export function paleChance(run) {
-  if (run.elapsed < 14 && run.welcomed < 4) return 0;
-  const t = Math.min(1, run.elapsed / 80);
-  return 0.12 + 0.22 * t;
-}
-
-export function createRun(w, h) {
+export function createRun() {
   return {
-    w,
-    h,
-    lanternX: w / 2,
-    tickets: TICKETS,
+    place: "gate",
+    entered: false,
+    lanterns: LANTERNS,
+    coalsLit: 0,
+    coalReady: true,
+    holding: false,
+    guests: GUESTS.map((guest) => ({ ...guest, seated: null })),
+    token: false,
+    slip: false,
+    dumpling: false,
+    paleFollows: false,
+    bell: false,
+    taughtFlesh: false,
+    hallTold: false,
+    tub: null,
+    ending: null,
     score: 0,
-    combo: 1,
-    comboLeft: 0,
-    elapsed: 0,
-    invuln: 0,
-    over: false,
-    spirits: [],
-    spawnIn: 0.4,
-    nextId: 1,
-    welcomed: 0,
-    refused: 0,
-    missed: 0,
-    seenPale: false,
-    taught: false,
     banner: "",
     bannerLeft: 0,
   };
 }
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+function say(run, text, seconds = 3.2) {
+  run.banner = text;
+  run.bannerLeft = seconds;
 }
 
-function spawn(run, random) {
-  let pale = random() < paleChance(run);
-  if (pale && run.spirits.some((spirit) => spirit.kind === "pale")) pale = false;
-
-  const stage = stageOf(run.w);
-  const span = Math.max(1, stage.width - 72);
-  let x = stage.width < 80 ? stage.left + stage.width / 2 : stage.left + 36 + random() * span;
-  for (let i = 0; i < 5 && run.spirits.some((spirit) => Math.abs(spirit.x - x) < 64); i++) {
-    x = stage.width < 80 ? stage.left + stage.width / 2 : stage.left + 36 + random() * span;
-  }
-
-  const look = pale
-    ? PALE
-    : WARMS[Math.floor(random() * WARMS.length) % WARMS.length];
-  const phase = random() * Math.PI * 2;
-  const depth = random();
-  const r = look.shape === "small" ? 16 : look.shape === "round" ? 20 : 24;
-
-  run.spirits.push({
-    id: run.nextId++,
-    kind: pale ? "pale" : "warm",
-    x,
-    y: run.h * (0.9 + depth * 0.04),
-    r,
-    phase,
-    color: look.color,
-    light: look.light,
-    shade: look.shade,
-    shape: look.shape,
-    mask: look.mask || "",
-    warn: look.warn || "",
-  });
-
-  if (pale && !run.seenPale) {
-    run.seenPale = true;
-    run.banner = "Бледный гость — мимо света";
-    run.bannerLeft = 3.6;
-  }
-}
-
-function failSpirit(run, spirit, events) {
-  const lesson = spirit.kind === "warm" && !run.taught;
-  run.taught = true;
-  run.combo = 1;
-  run.comboLeft = 0;
-  run.missed += 1;
-
-  if (lesson) {
-    run.invuln = INVULN;
-    run.banner = "Держи гостя в свете порога";
-    run.bannerLeft = 2.8;
-  } else if (run.invuln <= 0) {
-    run.tickets -= 1;
-    run.invuln = INVULN;
-    if (run.tickets <= 0) {
-      run.tickets = 0;
-      run.over = true;
-    }
-  }
-
-  events.push({
-    type: "miss",
-    kind: spirit.kind,
-    x: spirit.x,
-    y: gateY(run.h),
-    points: 0,
-    lesson,
-  });
-}
-
-function resolve(run, spirit, events) {
-  const near = Math.abs(spirit.x - run.lanternX) <= welcomeRadius(run.w);
-  const ok = spirit.kind === "pale" ? !near : near;
-  if (!ok) {
-    failSpirit(run, spirit, events);
+function hurt(run, text) {
+  run.lanterns -= 1;
+  if (run.lanterns <= 0) {
+    run.lanterns = 0;
+    run.ending = "shut";
+    say(run, "Фонари погасли.", 4);
     return;
   }
-
-  const base = spirit.kind === "pale" ? PALE_POINTS : WARM_POINTS;
-  const points = base * run.combo;
-  run.score += points;
-  run.combo = Math.min(COMBO_MAX, run.combo + 1);
-  run.comboLeft = COMBO_WINDOW;
-  if (spirit.kind === "pale") run.refused += 1;
-  else run.welcomed += 1;
-
-  events.push({
-    type: spirit.kind === "pale" ? "refuse" : "welcome",
-    kind: spirit.kind,
-    x: spirit.x,
-    y: gateY(run.h),
-    points,
-    lesson: false,
-  });
+  say(run, text);
 }
 
-function stepOnce(run, input, dt, random) {
-  const events = [];
-  if (run.over) return events;
-
-  run.elapsed += dt;
-  if (run.comboLeft > 0) {
-    run.comboLeft -= dt;
-    if (run.comboLeft <= 0) {
-      run.comboLeft = 0;
-      run.combo = 1;
-    }
-  }
-  if (run.invuln > 0) run.invuln = Math.max(0, run.invuln - dt);
-  if (run.bannerLeft > 0) run.bannerLeft = Math.max(0, run.bannerLeft - dt);
-
-  const track = trackBounds(run.w);
-  if (input && Number.isFinite(input.lanternX)) {
-    const target = clamp(input.lanternX, track.min, track.max);
-    const k = 1 - Math.exp(-9 * dt);
-    run.lanternX += (target - run.lanternX) * k;
-  }
-  run.lanternX = clamp(run.lanternX, track.min, track.max);
-
-  const gy = gateY(run.h);
-  const speed = approachSpeed(run.h, run.elapsed);
-  const next = [];
-  for (const spirit of run.spirits) {
-    if (run.over) {
-      next.push(spirit);
-      continue;
-    }
-    spirit.y -= speed * dt;
-    spirit.x += Math.sin(run.elapsed * 1.05 + spirit.phase) * 14 * dt;
-    const stage = stageOf(run.w);
-    spirit.x = clamp(spirit.x, stage.left + 24, Math.max(stage.left + 24, stage.right - 24));
-    if (spirit.y <= gy) resolve(run, spirit, events);
-    else next.push(spirit);
-  }
-  run.spirits = next;
-
-  if (!run.over) {
-    run.spawnIn -= dt;
-    if (run.spawnIn <= 0 && run.spirits.length < 7) {
-      spawn(run, random);
-      run.spawnIn = spawnGap(run.elapsed);
-    }
-  }
-  return events;
+export function allSeated(run) {
+  return run.guests.every((guest) => guest.seated);
 }
 
-export function step(run, input, dt, random = Math.random) {
-  const events = [];
-  if (!Number.isFinite(dt) || dt <= 0 || run.over) return events;
-  let left = Math.min(dt, SIM_CAP);
-  while (left > 1e-8) {
-    const slice = Math.min(SUBSTEP, left);
-    events.push(...stepOnce(run, input, slice, random));
-    left -= slice;
-    if (run.over) break;
+export function journal(run) {
+  const steps = [
+    { id: "enter", text: "Войти в баню", done: run.entered },
+    { id: "boiler", text: "Три угля в топку", done: run.token },
+    { id: "hall", text: "Развести гостей. Бледному — пустую воду", done: allSeated(run) },
+    { id: "tub", text: "Достать имя из ила", done: run.slip },
+  ];
+  if (run.paleFollows || run.dumpling) {
+    steps.push({ id: "kitchen", text: "Пампушка для бледного", done: run.dumpling });
   }
-  return events;
+  steps.push({ id: "dock", text: "Сесть в лодку до рассвета", done: run.ending === "home" });
+  return { steps, current: steps.find((step) => !step.done) || null };
 }
 
-export function resizeRun(run, w, h) {
-  if (!(w > 0) || !(h > 0) || !(run.w > 0) || !(run.h > 0)) return;
-  const prev = stageOf(run.w);
-  const next = stageOf(w);
-  const sy = h / run.h;
-  const mapX = (x) => next.left + ((x - prev.left) / prev.width) * next.width;
-  run.lanternX = mapX(run.lanternX);
-  for (const spirit of run.spirits) {
-    spirit.x = mapX(spirit.x);
-    spirit.y *= sy;
-  }
-  run.w = w;
-  run.h = h;
-  const track = trackBounds(w);
-  run.lanternX = clamp(run.lanternX, track.min, track.max);
+export function questLine(run) {
+  if (run.ending === "home") return "Имя на месте. Лодка отходит.";
+  if (run.ending === "shut") return "Фонари погасли.";
+  const current = journal(run).current;
+  if (!current) return "Лодка ждёт.";
+  if (current.id === "boiler") return `Три угля в топку · ${run.coalsLit} из ${COALS_NEEDED}`;
+  return current.text;
 }
 
-export function makeSpirit(run, fields) {
-  return {
-    id: run.nextId++,
-    kind: "warm",
-    x: run.lanternX,
-    y: gateY(run.h) + 1,
-    r: 20,
-    phase: Math.PI,
-    color: "#e2a15c",
-    light: "#ffd7a8",
-    shade: "#8a4e2a",
-    shape: "round",
-    mask: "",
-    warn: "",
-    ...fields,
+export function exits(run) {
+  if (run.ending) return [];
+  if (!run.entered) return run.place === "gate" ? ["boiler"] : [];
+  const open = [];
+  const add = (id) => {
+    if (id !== run.place) open.push(id);
   };
+  add("boiler");
+  if (run.token) add("hall");
+  if (allSeated(run)) add("tub");
+  if (run.paleFollows && !run.dumpling) add("kitchen");
+  if (run.slip) add("dock");
+  return open;
+}
+
+export function go(run, place) {
+  if (run.ending || !exits(run).includes(place)) return { ok: false, reason: "closed" };
+  run.place = place;
+  if (place === "boiler") run.entered = true;
+  if (place === "hall" && !run.hallTold) {
+    run.hallTold = true;
+    say(run, "Бледный просит золото. Веди его в пустую воду.");
+  }
+  if (place === "tub") {
+    if (!run.tub) run.tub = makeTub(run.bell);
+    if (run.tub.some((item) => item.buried && !item.out)) {
+      say(run, "Коснись воды, чтобы смыть ил.");
+    }
+  }
+  if (place === "dock" && run.paleFollows && !run.dumpling) {
+    say(run, "Он на мостках. Пампушка на кухне.");
+  }
+  if (place === "kitchen") say(run, "Одна пампушка. Золото ему не еда.");
+  return { ok: true };
+}
+
+export function grabCoal(run) {
+  if (run.place !== "boiler" || run.ending || !run.coalReady || run.holding || run.token) {
+    return { ok: false };
+  }
+  run.holding = true;
+  run.coalReady = false;
+  return { ok: true };
+}
+
+export function dropCoal(run, zone) {
+  if (run.place !== "boiler" || !run.holding || run.ending) return { ok: false };
+  run.holding = false;
+  if (zone === "furnace") {
+    run.coalsLit += 1;
+    run.score += 10;
+    if (run.coalsLit >= COALS_NEEDED) {
+      run.token = true;
+      run.coalReady = false;
+      say(run, "Топка живая. В зале ждут гости.");
+    } else {
+      run.coalReady = true;
+      say(run, `Уголь лёг. Ещё ${COALS_NEEDED - run.coalsLit}.`);
+    }
+    return { ok: true, zone };
+  }
+  run.coalReady = true;
+  if (zone === "gutter") say(run, "Уголь зашипел и погас.");
+  return { ok: true, zone: zone === "gutter" ? "gutter" : "floor" };
+}
+
+export function seat(run, guestId, bath) {
+  if (run.place !== "hall" || run.ending) return { ok: false, reason: "place" };
+  if (!BATHS.includes(bath)) return { ok: false, reason: "bath" };
+  const guest = run.guests.find((item) => item.id === guestId);
+  if (!guest) return { ok: false, reason: "guest" };
+  if (guest.seated) return { ok: false, reason: "seated" };
+
+  const pale = guest.id === "pale";
+  if (pale && bath === "gold") {
+    guest.seated = "gold";
+    run.paleFollows = true;
+    run.score += 5;
+    say(run, "Он берёт золото и идёт за тобой.");
+    return { ok: true, result: "follow" };
+  }
+  if (bath === guest.need) {
+    guest.seated = bath;
+    run.score += 15;
+    if (pale) {
+      run.bell = true;
+      run.paleFollows = false;
+      say(run, "Пустая вода. Он кланяется и тает.");
+    } else {
+      say(run, `${guest.name} садится.`);
+    }
+    if (allSeated(run)) say(run, "Речной в большой чане. В иле твоё имя.", 4);
+    return { ok: true, result: "seated" };
+  }
+  hurt(run, pale ? "Ему это не нужно." : `${guest.name} вылезает. Не тот чан.`);
+  return { ok: true, result: run.ending === "shut" ? "shut" : "wrong" };
+}
+
+export function wash(run) {
+  if (run.place !== "tub" || !run.tub || run.ending) return { ok: false };
+  let found = false;
+  for (const item of run.tub) {
+    if (item.buried && !item.out) {
+      item.buried = false;
+      found = true;
+    }
+  }
+  say(run, found ? "Ил разошёлся." : "Вода и так открыта.");
+  return { ok: true, found };
+}
+
+export function pull(run, id, out) {
+  if (run.place !== "tub" || !run.tub || run.ending) return { ok: false, reason: "place" };
+  const item = run.tub.find((entry) => entry.id === id);
+  if (!item || item.out) return { ok: false, reason: "gone" };
+  if (!out) {
+    say(run, "Дотяни за край чана.");
+    return { ok: false, reason: "inside" };
+  }
+  if (item.buried) {
+    say(run, "Сначала смой ил.");
+    return { ok: false, reason: "buried" };
+  }
+  if (item.hook && run.tub.some((entry) => entry.id === item.hook && !entry.out)) {
+    say(run, "Сначала сними то, что сверху.");
+    return { ok: false, reason: "hook" };
+  }
+  if (item.kind === "flesh") {
+    if (!run.taughtFlesh) {
+      run.taughtFlesh = true;
+      say(run, "Это он сам. Тяни чужое.");
+      return { ok: false, reason: "lesson" };
+    }
+    hurt(run, "Ему больно.");
+    return { ok: false, reason: run.ending === "shut" ? "shut" : "flesh" };
+  }
+  item.out = true;
+  run.score += item.slip ? 40 : 20;
+  if (item.slip) {
+    run.slip = true;
+    say(run, "Имя. Чернила ещё живые.", 4);
+  } else {
+    say(run, `${item.name[0].toUpperCase()}${item.name.slice(1)} вышло.`);
+  }
+  return { ok: true, result: item.slip ? "slip" : "junk" };
+}
+
+export function takeDumpling(run) {
+  if (run.place !== "kitchen" || run.ending || run.dumpling || !run.paleFollows) return { ok: false };
+  run.dumpling = true;
+  run.score += 25;
+  say(run, "Тёплая. Ему хватит одной.");
+  return { ok: true };
+}
+
+export function board(run) {
+  if (run.place !== "dock" || run.ending) return { ok: false, reason: "place" };
+  if (!run.slip) {
+    say(run, "Нет таблички с именем.");
+    return { ok: false, reason: "slip" };
+  }
+  if (!run.token) {
+    say(run, "Топка ещё тёмная.");
+    return { ok: false, reason: "token" };
+  }
+  if (run.paleFollows && !run.dumpling) {
+    say(run, "Он стоит на мостках. Ему нужна пампушка, не золото.");
+    return { ok: false, reason: "pale" };
+  }
+  run.ending = "home";
+  run.score += 50;
+  say(run, "Имя на месте. Лодка отходит.", 6);
+  return { ok: true, result: "home" };
+}
+
+export function tick(run, dt) {
+  if (!Number.isFinite(dt) || dt <= 0) return;
+  const step = Math.min(dt, 0.25);
+  if (run.bannerLeft > 0) run.bannerLeft = Math.max(0, run.bannerLeft - step);
 }
