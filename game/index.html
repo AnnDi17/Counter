@@ -35,39 +35,51 @@
       position: fixed;
       top: 0;
       left: 0;
-      right: 0;
+      right: 72px;
       z-index: 2;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      padding: calc(12px + env(safe-area-inset-top)) 88px 0 14px;
+      padding: calc(12px + env(safe-area-inset-top)) 12px 0 14px;
       pointer-events: none;
     }
     #hud[hidden],
     #banner[hidden],
-    #record[hidden] { display: none; }
-    #readout { min-width: 0; }
-    .row { display: flex; align-items: baseline; gap: 8px; }
-    #score {
-      font: 500 34px/1 Georgia, "Iowan Old Style", Palatino, serif;
+    #record[hidden],
+    #log[hidden] { display: none; }
+    #quest {
+      margin: 0;
+      max-width: 280px;
       color: var(--ink);
+      font: 600 16px/1.35 "Liberation Serif", "DejaVu Serif", Georgia, serif;
     }
-    #combo {
-      font: 600 18px/1 Georgia, serif;
-      color: var(--gold);
-      min-height: 18px;
+    #lamps { display: flex; gap: 5px; margin-top: 8px; }
+    .lamp {
+      width: 12px;
+      height: 18px;
+      border-radius: 6px 6px 4px 4px;
+      background: linear-gradient(#ffd9a0, #c46a32);
     }
-    #tickets { display: flex; gap: 5px; margin-top: 8px; }
-    .ticket {
-      width: 16px;
-      height: 22px;
-      border-radius: 2px;
-      background: linear-gradient(#c44742, #7c2826);
-    }
-    .ticket.spent {
+    .lamp.spent {
       background: transparent;
       border: 1px solid rgba(246, 241, 230, 0.38);
+    }
+    #items { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(8, 10, 14, 0.72);
+      color: var(--gold);
+      font: 600 12px/1.2 system-ui, sans-serif;
+    }
+    #logbtn {
+      pointer-events: auto;
+      touch-action: manipulation;
+      margin-top: 8px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(246, 241, 230, 0.4);
+      background: rgba(8, 10, 14, 0.45);
+      color: var(--ink);
+      font: 600 14px/1 system-ui, sans-serif;
     }
     #sound {
       position: fixed;
@@ -88,8 +100,8 @@
     #banner {
       position: fixed;
       z-index: 2;
-      top: calc(78px + env(safe-area-inset-top));
       left: 50%;
+      bottom: calc(72px + env(safe-area-inset-bottom));
       transform: translateX(-50%);
       width: max-content;
       max-width: calc(100% - 28px);
@@ -98,8 +110,47 @@
       border-radius: 999px;
       background: rgba(8, 10, 14, 0.78);
       color: var(--ink);
-      font: 600 15px/1.3 Georgia, serif;
+      font: 600 15px/1.3 "Liberation Serif", "DejaVu Serif", Georgia, serif;
       text-align: center;
+    }
+    #log {
+      position: fixed;
+      z-index: 5;
+      left: 12px;
+      right: 12px;
+      top: calc(168px + env(safe-area-inset-top));
+      padding: 14px 16px 8px;
+      border-radius: 16px;
+      background: rgba(10, 13, 18, 0.94);
+      color: var(--ink);
+    }
+    #log ol { margin: 0; padding: 0 0 0 18px; }
+    #log li { margin: 0 0 10px; font: 16px/1.35 "Liberation Serif", "DejaVu Serif", Georgia, serif; }
+    #log li.done { color: var(--gold); }
+    #exits {
+      position: fixed;
+      z-index: 2;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+      pointer-events: none;
+    }
+    #exits[hidden] { display: none; }
+    #exits button {
+      pointer-events: auto;
+      touch-action: manipulation;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(246, 241, 230, 0.45);
+      background: rgba(8, 10, 14, 0.78);
+      color: var(--ink);
+      font: 600 15px/1 system-ui, sans-serif;
     }
     #veil {
       position: fixed;
@@ -110,7 +161,9 @@
       justify-content: center;
       padding: 24px 16px calc(18px + env(safe-area-inset-bottom));
       background: linear-gradient(to top, rgba(5, 8, 12, 0.55), transparent 42%);
+      pointer-events: none;
     }
+    #veil .card { pointer-events: auto; }
     #veil.hidden { display: none; }
     .card {
       width: min(440px, 100%);
@@ -126,12 +179,12 @@
     h1 {
       margin: 0 0 8px;
       color: var(--ink);
-      font: 500 44px/1.05 Georgia, "Iowan Old Style", Palatino, serif;
+      font: 500 40px/1.05 "Liberation Serif", "DejaVu Serif", Georgia, serif;
     }
     .lead {
       margin: 0 0 16px;
       color: var(--muted);
-      font: 17px/1.45 Georgia, serif;
+      font: 17px/1.45 "Liberation Serif", "DejaVu Serif", Georgia, serif;
     }
     #record {
       margin: -8px 0 16px;
@@ -168,22 +221,23 @@
   <canvas id="view"></canvas>
   <button id="sound" type="button" aria-pressed="false" aria-label="Звук выключен">тихо</button>
   <div id="hud" hidden>
-    <div id="readout">
-      <div class="row">
-        <span id="score">0</span>
-        <span id="combo"></span>
-      </div>
-      <div id="tickets" aria-label="Билеты: 4 из 4"></div>
-    </div>
+    <p id="quest"></p>
+    <div id="lamps" aria-label="Фонари: 3 из 3"></div>
+    <div id="items"></div>
+    <button id="logbtn" type="button" aria-expanded="false">дело</button>
+  </div>
+  <div id="log" hidden>
+    <ol id="steps"></ol>
   </div>
   <p id="banner" hidden></p>
+  <div id="exits" hidden></div>
   <div id="veil">
     <div class="card">
-      <p class="eyebrow" id="eyebrow">по ту сторону воды</p>
+      <p class="eyebrow" id="eyebrow">дело на ночь</p>
       <h1 id="title">Ночная баня</h1>
-      <p class="lead" id="lead">Веди фонарь вдоль порога. Цветных гостей впускай. Бледного — пропускай мимо.</p>
+      <p class="lead" id="lead">Имя смыло водой. Баня вернёт его, если разожжёшь котёл, разведёшь гостей и достанешь табличку из ила до лодки.</p>
       <p id="record" hidden></p>
-      <button id="act" type="button">Зажечь фонарь</button>
+      <button id="act" type="button">Войти</button>
     </div>
   </div>
   <p id="live" class="sr" aria-live="polite"></p>
