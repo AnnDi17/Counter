@@ -1,7 +1,7 @@
 import { addWeeks, formatMoscow, weekContaining } from './clock.ts';
 import { computeWeek, type AngleEvent, type IngressEvent, type PhaseEvent, type PositionRow, type StationEvent, type WeekSky } from './events.ts';
 import { formatDegMin } from './format.ts';
-import { signLayer, touchesSign, weekBodiesInSign } from './layer.ts';
+import { signLayer, touchesSign } from './layer.ts';
 import { eclipticOf, signIndex } from './place.ts';
 import {
   ACCURACY,
@@ -9,7 +9,6 @@ import {
   ANGLE_HEADING,
   ASPECT_NAME,
   BODIES,
-  BODY_ORDER,
   COL_BODY,
   COL_DEGREE,
   COL_DIRECTION,
@@ -23,6 +22,7 @@ import {
   DOMICILE_LINE,
   HARMONIC,
   IN_SIGN,
+  MONDAY_PLACES,
   INGRESS_EMPTY,
   INGRESS_HEADING,
   INGRESS_WORD,
@@ -189,18 +189,12 @@ function renderSignLayer(sky: WeekSky, selected: number): HTMLElement {
   appendLines(section, signLines(selected), 'hint');
   const domicile = SIGNS[selected].domicileBody;
   section.append(paragraph(`${DOMICILE_LINE}: ${bodyName(domicile)}`, 'hint'));
-  const rows = sky.positions;
   const layer = signLayer(
-    rows.map((row) => ({ id: row.body, signIndex: row.signIndex })),
+    sky.positions.map((row) => ({ id: row.body, signIndex: row.signIndex })),
     selected,
   );
-  const inSign = weekBodiesInSign(
-    rows.map((row) => ({ id: row.body, signIndex: row.signIndex })),
-    sky.ingresses.map((event) => ({ id: event.body, signIndex: event.signIndex })),
-    selected,
-    BODY_ORDER,
-  );
-  renderGroup(section, IN_SIGN, inSign);
+  section.append(paragraph(MONDAY_PLACES, 'hint'));
+  renderGroup(section, IN_SIGN, layer.inSign);
   renderGroup(section, ASPECT_NAME.sextile, layer.sextile, aspectCaption('sextile'));
   renderGroup(section, ASPECT_NAME.quadrature, layer.quadrature, aspectCaption('quadrature'));
   renderGroup(section, ASPECT_NAME.trine, layer.trine, aspectCaption('trine'));

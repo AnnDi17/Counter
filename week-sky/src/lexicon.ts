@@ -218,6 +218,7 @@ export const SPEED_FALLS = 'скорость падает, Птолемей I.24
 export const SPEED_GROWS = 'скорость растёт, Птолемей I.24';
 
 export const IN_SIGN = 'в знаке';
+export const MONDAY_PLACES = 'положения на понедельник 00:00';
 export const EVENTS_IN_SIGN = 'События в этих 30°';
 export const EVENTS_IN_SIGN_EMPTY = 'событий в этих 30° нет';
 export const DOMICILE_LINE = 'соответствие знаку, не событие недели, Птолемей I.17';
@@ -284,6 +285,7 @@ export function screenStrings(): string[] {
     SPEED_FALLS,
     SPEED_GROWS,
     IN_SIGN,
+    MONDAY_PLACES,
     EVENTS_IN_SIGN,
     EVENTS_IN_SIGN_EMPTY,
     DOMICILE_LINE,

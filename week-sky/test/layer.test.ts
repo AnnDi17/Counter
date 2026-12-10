@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { signLayer, touchesSign, weekBodiesInSign } from '../src/layer.ts';
+import { weekContaining } from '../src/clock.ts';
+import { computeWeek } from '../src/events.ts';
+import { signLayer, touchesSign } from '../src/layer.ts';
 
 test('слой знака: тело в знаке и тело через один знак', () => {
   const layer = signLayer(
@@ -38,17 +40,25 @@ test('слой знака: тело в знаке и тело через оди�
   assert.ok(layer.opposition.includes('six'));
 });
 
-test('тело, вошедшее в знак на неделе, попадает в слой, вход в другой знак не попадает', () => {
-  const ids = weekBodiesInSign(
-    [{ id: 'stay', signIndex: 2 }],
-    [
-      { id: 'enter', signIndex: 2 },
-      { id: 'elsewhere', signIndex: 4 },
-    ],
-    2,
-    ['stay', 'enter', 'elsewhere'],
-  );
-  assert.deepEqual(ids, ['stay', 'enter']);
-  assert.equal(touchesSign([2, 6], 2), true);
-  assert.equal(touchesSign([1, 5], 2), false);
+test('луна недели 7–14 декабря 2026 не стоит сразу в знаке и в аспекте', () => {
+  const { start, end } = weekContaining(new Date('2026-12-10T00:00:00Z'));
+  const sky = computeWeek(start, end);
+  const placed = sky.positions.map((row) => ({ id: row.body, signIndex: row.signIndex }));
+  const moon = placed.find((body) => body.id === 'Moon');
+  assert.equal(moon?.signIndex, 7);
+  for (let selected = 0; selected < 12; selected += 1) {
+    const layer = signLayer(placed, selected);
+    const aspects = new Set([...layer.sextile, ...layer.quadrature, ...layer.trine, ...layer.opposition]);
+    for (const id of layer.inSign) {
+      assert.equal(aspects.has(id), false, `${id} в знаке ${selected}`);
+    }
+  }
+  const capricorn = signLayer(placed, 9);
+  const aquarius = signLayer(placed, 10);
+  assert.equal(capricorn.inSign.includes('Moon'), false);
+  assert.ok(capricorn.sextile.includes('Moon'));
+  assert.equal(aquarius.inSign.includes('Moon'), false);
+  assert.ok(aquarius.quadrature.includes('Moon'));
+  assert.equal(touchesSign([9], 9), true);
+  assert.equal(touchesSign([7], 9), false);
 });

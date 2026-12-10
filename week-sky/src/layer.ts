@@ -11,22 +11,6 @@ export interface SignLayer {
   opposition: string[];
 }
 
-export function weekBodiesInSign(
-  placed: readonly PlacedBody[],
-  ingresses: readonly PlacedBody[],
-  selected: number,
-  order: readonly string[],
-): string[] {
-  const ids = new Set<string>();
-  for (const body of placed) {
-    if (body.signIndex === selected) ids.add(body.id);
-  }
-  for (const ingress of ingresses) {
-    if (ingress.signIndex === selected) ids.add(ingress.id);
-  }
-  return order.filter((id) => ids.has(id));
-}
-
 export function touchesSign(signIndexes: readonly number[], selected: number): boolean {
   return signIndexes.some((index) => index === selected);
 }
