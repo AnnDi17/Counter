@@ -234,8 +234,12 @@ export const ASPECT_NAME: Record<AspectKind, string> = {
   opposition: ASPECT_OPPOSITION,
 };
 
+// README Astronomy Engine: положения в пределах ±1 угловой минуты.
+// Широта меньше этого не отличает сторону эклиптики: у Солнца остаток меняет знак относительно JPL.
+const LATITUDE_SIDE_DEG = 1 / 60;
+
 export function bodilyApplicationLabel(lat1: number, lat2: number): string | null {
-  if (lat1 === 0 || lat2 === 0) return null;
+  if (Math.abs(lat1) <= LATITUDE_SIDE_DEG || Math.abs(lat2) <= LATITUDE_SIDE_DEG) return null;
   if (Math.sign(lat1) !== Math.sign(lat2)) return null;
   return BODILY;
 }
