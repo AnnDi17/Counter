@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addWeeks, weekContaining } from '../src/clock.ts';
+import { addWeeks, mondayFromKey, mondayKey, weekContaining } from '../src/clock.ts';
 
 function moscowParts(date: Date): Record<string, string> {
   const fmt = new Intl.DateTimeFormat('en-US', {
@@ -37,4 +37,9 @@ test('граница недели в Europe/Moscow', () => {
   const endDay = Date.UTC(Number(endParts.year), Number(endParts.month) - 1, Number(endParts.day));
   assert.equal(endDay - startDay, 7 * 24 * 60 * 60 * 1000);
   assert.equal(addWeeks(start, 1).getTime(), end.getTime());
+  assert.equal(mondayKey(start), '2026-12-07');
+  assert.equal(mondayFromKey('2026-12-07')?.getTime(), start.getTime());
+  assert.equal(mondayFromKey('2026-12-10'), null);
+  assert.equal(mondayFromKey('2026-02-31'), null);
+  assert.equal(mondayFromKey('неделя'), null);
 });
