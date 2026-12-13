@@ -9,7 +9,6 @@ import {
   DISCLAIMER,
   ERROR_RETRY,
   NEXT_WEEK,
-  READER_KEY,
   POSITIONS,
   PREV_WEEK,
   RETROGRADE,
@@ -105,9 +104,9 @@ function renderReading(reading: WeekReading): DocumentFragment {
   const fragment = document.createDocumentFragment();
   const lead = document.createElement('section');
   lead.className = 'lead';
-  for (const line of reading.lead) {
-    lead.append(paragraph(line, line === READER_KEY ? 'key' : undefined));
-  }
+  reading.lead.forEach((line, index) => {
+    lead.append(paragraph(line, index === 0 ? 'key' : undefined));
+  });
   fragment.append(lead);
   const days = document.createElement('div');
   days.className = 'days';

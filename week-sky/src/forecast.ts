@@ -79,29 +79,43 @@ const ASPECT_IN: Record<AspectKind, string> = {
 
 const SIGN_READING = [
   'равноденственный: в его начале день равен ночи',
-  'твёрдый: качество предыдущего знака держится крепче',
+  'твёрдый: то, чем держался предыдущий знак, здесь крепче',
   'двутелый: здесь конец одного сезона и начало другого',
   'солнцестоянный: Солнце поворачивает, и начинается лето',
-  'твёрдый: качество предыдущего знака держится крепче',
+  'твёрдый: то, чем держался предыдущий знак, здесь крепче',
   'двутелый: здесь конец одного сезона и начало другого',
   'равноденственный: в его начале день равен ночи',
-  'твёрдый: качество предыдущего знака держится крепче',
+  'твёрдый: то, чем держался предыдущий знак, здесь крепче',
   'двутелый: здесь конец одного сезона и начало другого',
   'солнцестоянный: Солнце поворачивает, и начинается зима',
-  'твёрдый: качество предыдущего знака держится крепче',
+  'твёрдый: то, чем держался предыдущий знак, здесь крепче',
   'двутелый: здесь конец одного сезона и начало другого',
 ] as const;
 
 function temperamentSense(sign: number): string {
   switch (sign % 4) {
     case 0:
-      return 'жар делает срок полнее, сухость — скуднее';
+      return 'от тепла дни растут, от сухости пустеют';
     case 1:
-      return 'сухость и холод делают срок скуднее';
+      return 'от сухости и холода дни пустеют';
     case 2:
-      return 'жар и влага делают срок полнее';
+      return 'от тепла и влажности дни растут';
     default:
-      return 'холод делает срок скуднее, влага — полнее';
+      return 'от холода дни пустеют, от влажности растут';
+  }
+}
+
+function sunClause(sign: number): string {
+  const where = `Солнце ${SIGN_IN[sign]}`;
+  switch (sign % 4) {
+    case 0:
+      return `${where} тянет в обе стороны: от тепла дни растут, от сухости пустеют`;
+    case 1:
+      return `${where}: от него дни пустеют, в знаке сухость и холод`;
+    case 2:
+      return `${where}: от него дни растут, в знаке тепло и влажность`;
+    default:
+      return `${where} тянет в обе стороны: от холода дни пустеют, от влажности растут`;
   }
 }
 
@@ -133,7 +147,7 @@ function naturesOf(event: AngleEvent): string {
   let mercury = '';
   const other = event.body1 === 'Mercury' ? event.body2 : event.body2 === 'Mercury' ? event.body1 : null;
   if (other && joined[other]) {
-    mercury = ` Меркурий присоединяется к ${joined[other]} и берёт качество этой планеты.`;
+    mercury = ` Меркурий присоединяется к ${joined[other]} и берёт то же действие.`;
   }
   return ` ${clauses.join(', ')}.${mercury}`;
 }
@@ -147,9 +161,9 @@ export function angleSentence(event: AngleEvent, clock: string | null, when?: st
   } else if (event.kind === 'conjunction') {
     sense = `${opener}${who} сходятся в одном градусе.`;
   } else if (event.kind === 'sextile' || event.kind === 'trine') {
-    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки одного рода, качества складываются.`;
+    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки одного рода, поэтому их действие складывается в одну сторону.`;
   } else {
-    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки разного рода, качества не складываются.`;
+    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки разного рода, поэтому их действие в одну сторону не складывается.`;
   }
   const timed = clock ? ` Точный миг в ${clock}.` : '';
   return `${sense}${naturesOf(event)}${timed}`;
@@ -172,7 +186,7 @@ function phaseTitle(quarter: PhaseEvent['quarter']): string {
 
 function phaseSentence(event: PhaseEvent): string {
   const clock = formatMoscowClock(event.time);
-  return `${phaseTitle(event.quarter)}. С этой фазы Луна ${PHASE_SENSE[event.quarter]}, и это сильнее, чем до неё. ${PHASE_WINDOW} Точный миг в ${clock}.`;
+  return `${phaseTitle(event.quarter)}. С этой фазы ${PHASE_SENSE[event.quarter]}, и это сильнее, чем до неё. ${PHASE_WINDOW} Точный миг в ${clock}.`;
 }
 
 function classical(body: BodyId): boolean {
@@ -223,12 +237,10 @@ function seasonLines(sky: WeekSky): string[] {
   const ingresses = sky.ingresses.filter((event) => event.body === 'Sun').sort((a, b) => a.time.getTime() - b.time.getTime());
   if (ingresses.length === 0) {
     const sign = SIGNS[sun.signIndex];
-    return [
-      `На этой неделе Солнце ${SIGN_IN[sun.signIndex]}, знак ${sign.temperament}: ${temperamentSense(sun.signIndex)}. ${sign.name} — ${SIGN_READING[sun.signIndex]}.`,
-    ];
+    return [`На этой неделе ${sunClause(sun.signIndex)}. ${sign.name} — ${SIGN_READING[sun.signIndex]}.`];
   }
   const lines = [
-    `До входа Солнца сезон держит ${SIGNS[sun.signIndex].name}, знак ${SIGNS[sun.signIndex].temperament}: ${temperamentSense(sun.signIndex)}. ${SIGN_READING[sun.signIndex]}.`,
+    `До входа Солнца сезон держит ${SIGNS[sun.signIndex].name}: ${temperamentSense(sun.signIndex)}. ${SIGN_READING[sun.signIndex]}.`,
   ];
   for (const event of ingresses) {
     const sign = SIGNS[event.signIndex];
@@ -239,25 +251,49 @@ function seasonLines(sky: WeekSky): string[] {
   return lines;
 }
 
+function weekVerdict(sky: WeekSky): string {
+  const sun = sky.positions.find((row) => row.body === 'Sun');
+  if (!sun) throw new Error('нет Солнца');
+  const later = sky.phases.filter((event) => event.time.getTime() > sky.start.getTime());
+  const atStart = sky.phases.filter((event) => event.time.getTime() <= sky.start.getTime());
+  let moon: string;
+  if (later.length === 0 && atStart.length === 0) {
+    moon = cap(PHASE_SENSE[quarterAt(sky.start)]);
+  } else if (atStart.length > 0 && later.length === 0) {
+    moon = `всю неделю ${PHASE_SENSE[atStart[0].quarter]}`;
+  } else if (atStart.length > 0) {
+    const next = later[0];
+    moon = `сначала ${PHASE_SENSE[atStart[0].quarter]}. С ${PHASE_GENITIVE[next.quarter]} ${weekdayIn(next.time)} ${PHASE_SENSE[next.quarter]}`;
+  } else {
+    const next = later[0];
+    moon = `до ${PHASE_GENITIVE[next.quarter]} ${weekdayIn(next.time)} ${PHASE_SENSE[quarterAt(sky.start)]}. С ${PHASE_GENITIVE[next.quarter]} ${PHASE_SENSE[next.quarter]}`;
+  }
+  const turn = sky.ingresses.find((event) => event.body === 'Sun');
+  const sunLine = turn
+    ? `До входа ${sunClause(sun.signIndex)}. С ${weekdayIn(turn.time)} ${sunClause(turn.signIndex)}`
+    : sunClause(sun.signIndex);
+  return `Вывод. ${cap(moon)}. ${sunLine}.`;
+}
+
 function moonLines(sky: WeekSky): string[] {
   const later = sky.phases.filter((event) => event.time.getTime() > sky.start.getTime());
   const atStart = sky.phases.filter((event) => event.time.getTime() <= sky.start.getTime());
   if (later.length === 0 && atStart.length === 0) {
-    return [`Луна ${PHASE_SENSE[quarterAt(sky.start)]}.`];
+    return [`${cap(PHASE_SENSE[quarterAt(sky.start)])}.`];
   }
   const lines: string[] = [];
   if (atStart.length > 0) {
     const phase = atStart[0];
-    lines.push(`В начале недели ${PHASE_NAME[phase.quarter]}: Луна ${PHASE_SENSE[phase.quarter]}. ${PHASE_WINDOW}`);
+    lines.push(`В начале недели ${PHASE_NAME[phase.quarter]}: ${PHASE_SENSE[phase.quarter]}. ${PHASE_WINDOW}`);
   } else {
     lines.push(
-      `До ${PHASE_GENITIVE[later[0].quarter]} ${weekdayIn(later[0].time)} Луна ${PHASE_SENSE[quarterAt(sky.start)]}. С ${PHASE_GENITIVE[later[0].quarter]} Луна ${PHASE_SENSE[later[0].quarter]}, и это сильнее, чем до него. ${PHASE_WINDOW}`,
+      `До ${PHASE_GENITIVE[later[0].quarter]} ${weekdayIn(later[0].time)} ${PHASE_SENSE[quarterAt(sky.start)]}. С ${PHASE_GENITIVE[later[0].quarter]} ${PHASE_SENSE[later[0].quarter]}, и это сильнее, чем до него. ${PHASE_WINDOW}`,
     );
   }
   const following = atStart.length > 0 ? later : later.slice(1);
   for (const phase of following) {
     lines.push(
-      `С ${PHASE_GENITIVE[phase.quarter]} ${weekdayIn(phase.time)} Луна ${PHASE_SENSE[phase.quarter]}, и это сильнее прежнего. ${PHASE_WINDOW}`,
+      `С ${PHASE_GENITIVE[phase.quarter]} ${weekdayIn(phase.time)} ${PHASE_SENSE[phase.quarter]}, и это сильнее прежнего. ${PHASE_WINDOW}`,
     );
   }
   return lines;
@@ -281,7 +317,7 @@ function dayLabel(date: Date): string {
 }
 
 export function composeForecast(sky: WeekSky): WeekReading {
-  const lead = [READER_KEY, ...seasonLines(sky), ...moonLines(sky)];
+  const lead = [weekVerdict(sky), READER_KEY, ...seasonLines(sky), ...moonLines(sky)];
   const sunMoon = sky.angles
     .filter((event) => event.body1 === 'Sun' && event.body2 === 'Moon')
     .sort((a, b) => a.time.getTime() - b.time.getTime());
