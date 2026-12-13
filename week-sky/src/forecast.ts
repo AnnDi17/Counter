@@ -1,4 +1,5 @@
 import * as Astronomy from 'astronomy-engine';
+import { moonToNatal, type NatalChart, type NatalHit } from './birth.ts';
 import { addMoscowDays, formatMoscowClock, moscowParts } from './clock.ts';
 import type { AngleEvent, PhaseEvent, StationEvent, WeekSky } from './events.ts';
 import { eclipticOf, signIndex } from './place.ts';
@@ -376,7 +377,64 @@ function dayLabel(date: Date): string {
   return `${weekday}, ${dayMonthLabel(date)}`;
 }
 
-export function composeForecast(sky: WeekSky): WeekReading {
+const NATAL_DATIVE: Partial<Record<BodyId, string>> = {
+  Sun: 'вашему Солнцу',
+  Moon: 'вашей Луне',
+  Mercury: 'вашему Меркурию',
+  Venus: 'вашей Венере',
+  Mars: 'вашему Марсу',
+  Jupiter: 'вашему Юпитеру',
+  Saturn: 'вашему Сатурну',
+};
+
+function hitRank(hit: NatalHit): number {
+  const clash = hit.kind === 'quadrature' || hit.kind === 'opposition';
+  if (hit.natal === 'Saturn' && clash) return 5;
+  if (hit.natal === 'Mars' && clash) return 4;
+  if (clash) return 3;
+  return 1;
+}
+
+function hitSentence(hit: NatalHit): string {
+  const name = NATAL_DATIVE[hit.natal];
+  const effect = name ? contactEffect(hit.natal, hit.kind) : null;
+  if (!name || !effect) return `${partOfDay(hit.time)} Луна проходит точный угол.`;
+  return `${partOfDay(hit.time)} Луна к ${name}: ${effect}.`;
+}
+
+function personalReading(sky: WeekSky, natal: NatalChart): WeekReading {
+  const sun = natal.bodies.find((point) => point.body === 'Sun');
+  const moon = natal.bodies.find((point) => point.body === 'Moon');
+  if (!sun || !moon) throw new Error('нет светил рождения');
+  const hits = moonToNatal(sky, natal);
+  const main = [...hits].sort((a, b) => hitRank(b) - hitRank(a) || a.time.getTime() - b.time.getTime())[0];
+  const timeNote = natal.timeKnown
+    ? ''
+    : ' Время не указано: взято 12:00 в этом месте, Луна могла стоять в соседнем знаке.';
+  const point = main
+    ? ` Главное: ${weekdayIn(main.time)} Луна к ${NATAL_DATIVE[main.natal]}, ${contactEffect(main.natal, main.kind)}.`
+    : ' На этой неделе Луна не делает точного угла к вашим планетам.';
+  const lead = [
+    `Вывод. Для ${natal.placeLabel}. Ваше Солнце ${SIGN_IN[sun.signIndex]}, Луна ${SIGN_IN[moon.signIndex]}.${timeNote}${point}`,
+  ];
+  const days: DayReading[] = [];
+  for (let index = 0; index < 7; index += 1) {
+    const dayStart = addMoscowDays(sky.start, index);
+    const key = dayKey(dayStart);
+    const lines = hits
+      .filter((hit) => dayKey(hit.time) === key)
+      .slice(0, 3)
+      .map((hit) => hitSentence(hit));
+    days.push({
+      label: dayLabel(dayStart),
+      lines: lines.length > 0 ? lines : ['Точного касания вашей карты нет.'],
+    });
+  }
+  return { range: rangeLabel(sky.start), lead, days };
+}
+
+export function composeForecast(sky: WeekSky, natal?: NatalChart): WeekReading {
+  if (natal) return personalReading(sky, natal);
   const lead = [weekVerdict(sky)];
   const days: DayReading[] = [];
   for (let index = 0; index < 7; index += 1) {

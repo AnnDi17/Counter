@@ -218,7 +218,16 @@ export const SIGNS: readonly SignRecord[] = [
 
 export const TITLE = 'Прогноз на неделю';
 export const DISCLAIMER =
-  'Общий ход этих дней. Времени рождения нет, поэтому это не разбор одной судьбы.';
+  'Общий ход этих дней. Укажите дату и место рождения, и неделя посчитается для этого человека.';
+export const BIRTH_DATE = 'Дата рождения';
+export const BIRTH_TIME = 'Время рождения';
+export const BIRTH_PLACE = 'Место рождения';
+export const BIRTH_GO = 'Показать мою неделю';
+export const BIRTH_OTHER = 'Другой человек';
+export const BIRTH_TIME_HINT = 'Если время неизвестно, оставьте пустым: возьму полдень в этом месте.';
+export const BIRTH_MISS = 'Напишите город. Такое место не нашлось.';
+export const BIRTH_PICK = 'Какое из этих мест?';
+export const PERSONAL_NOTE = 'Посчитано по введённым дате и месту рождения.';
 export const WEEK_NOTE = 'Неделя — гражданская граница, понедельник 00:00 по часам Москвы.';
 export const WEEK_EXCLUSIVE = 'Следующий понедельник 00:00 не входит.';
 export const ACCURACY =
@@ -322,6 +331,15 @@ export function screenStrings(): string[] {
   const lines: string[] = [
     TITLE,
     DISCLAIMER,
+    BIRTH_DATE,
+    BIRTH_TIME,
+    BIRTH_PLACE,
+    BIRTH_GO,
+    BIRTH_OTHER,
+    BIRTH_TIME_HINT,
+    BIRTH_MISS,
+    BIRTH_PICK,
+    PERSONAL_NOTE,
     WEEK_NOTE,
     WEEK_EXCLUSIVE,
     ACCURACY,
