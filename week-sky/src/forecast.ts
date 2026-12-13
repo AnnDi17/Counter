@@ -78,30 +78,30 @@ const ASPECT_IN: Record<AspectKind, string> = {
 };
 
 const SIGN_READING = [
-  'равноденственный: в его начале день равен ночи',
-  'твёрдый: то, чем держался предыдущий знак, здесь крепче',
-  'двутелый: здесь конец одного сезона и начало другого',
-  'солнцестоянный: Солнце поворачивает, и начинается лето',
-  'твёрдый: то, чем держался предыдущий знак, здесь крепче',
-  'двутелый: здесь конец одного сезона и начало другого',
-  'равноденственный: в его начале день равен ночи',
-  'твёрдый: то, чем держался предыдущий знак, здесь крепче',
-  'двутелый: здесь конец одного сезона и начало другого',
-  'солнцестоянный: Солнце поворачивает, и начинается зима',
-  'твёрдый: то, чем держался предыдущий знак, здесь крепче',
-  'двутелый: здесь конец одного сезона и начало другого',
+  'поворотный: прежний ход не продолжается, неделя сама начинает другое',
+  'устойчивый: держит то, что уже идёт, сдвинуть курс трудно',
+  'двойной: не держит одного курса, к концу занятие уже другое',
+  'поворотный: прежний ход не продолжается, неделя сама начинает другое',
+  'устойчивый: держит то, что уже идёт, сдвинуть курс трудно',
+  'двойной: не держит одного курса, к концу занятие уже другое',
+  'поворотный: прежний ход не продолжается, неделя сама начинает другое',
+  'устойчивый: держит то, что уже идёт, сдвинуть курс трудно',
+  'двойной: не держит одного курса и тянет сразу в две стороны',
+  'поворотный: прежний ход не продолжается, неделя сама начинает другое',
+  'устойчивый: держит то, что уже идёт, сдвинуть курс трудно',
+  'двойной: не держит одного курса, к концу занятие уже другое',
 ] as const;
 
 function temperamentSense(sign: number): string {
   switch (sign % 4) {
     case 0:
-      return 'воздух теплее, и всему, что растёт, легче, но воздух и суше, так что расти труднее';
+      return 'день деятельный: хочется начинать и торопить, терпения меньше';
     case 1:
-      return 'воздух суше и холоднее, всему, что растёт, труднее';
+      return 'день медленный и конкретный: двигается то, до чего можно дотронуться';
     case 2:
-      return 'воздух теплее и влажнее, всему, что растёт, легче';
+      return 'день на разговоры и связи: дело двигается через людей';
     default:
-      return 'воздух холоднее, и всему, что растёт, труднее, но воздух и влажнее, так что расти легче';
+      return 'день внутренний: важно то, что чувствуется, а не то, что решено вслух';
   }
 }
 
@@ -109,13 +109,13 @@ function sunClause(sign: number): string {
   const where = `Солнце ${SIGN_IN[sign]}`;
   switch (sign % 4) {
     case 0:
-      return `${where} и греет воздух, и сушит его: всему, что растёт, и легче, и труднее сразу`;
+      return `${where} держит неделю деятельной: силы на ход есть, усидчивости меньше`;
     case 1:
-      return `${where} сушит и холодит воздух: всему, что растёт, труднее`;
+      return `${where} держит неделю медленной и конкретной: сдвигается то, до чего можно дотронуться`;
     case 2:
-      return `${where} греет воздух и делает его влажнее: всему, что растёт, легче`;
+      return `${where} держит неделю на разговорах и связях: дело двигается через людей`;
     default:
-      return `${where} и холодит воздух, и делает его влажнее: всему, что растёт, и труднее, и легче сразу`;
+      return `${where} держит неделю внутренней: решает то, что чувствуется, не то, что сказано вслух`;
   }
 }
 
@@ -237,7 +237,7 @@ function seasonLines(sky: WeekSky): string[] {
   const ingresses = sky.ingresses.filter((event) => event.body === 'Sun').sort((a, b) => a.time.getTime() - b.time.getTime());
   if (ingresses.length === 0) {
     const sign = SIGNS[sun.signIndex];
-    return [`На этой неделе ${sunClause(sun.signIndex)}. ${sign.name} — ${SIGN_READING[sun.signIndex]}.`];
+    return [`${sign.name} — ${SIGN_READING[sun.signIndex]}.`];
   }
   const lines = [
     `До входа Солнца сезон держит ${SIGNS[sun.signIndex].name}: ${temperamentSense(sun.signIndex)}. ${SIGN_READING[sun.signIndex]}.`,
@@ -278,25 +278,8 @@ function weekVerdict(sky: WeekSky): string {
 function moonLines(sky: WeekSky): string[] {
   const later = sky.phases.filter((event) => event.time.getTime() > sky.start.getTime());
   const atStart = sky.phases.filter((event) => event.time.getTime() <= sky.start.getTime());
-  if (later.length === 0 && atStart.length === 0) {
-    return [`${cap(PHASE_SENSE[quarterAt(sky.start)])}.`];
-  }
-  const lines: string[] = [];
-  if (atStart.length > 0) {
-    const phase = atStart[0];
-    lines.push(`В начале недели ${PHASE_NAME[phase.quarter]}: ${PHASE_SENSE[phase.quarter]}. ${PHASE_WINDOW}`);
-  } else {
-    lines.push(
-      `До ${PHASE_GENITIVE[later[0].quarter]} ${weekdayIn(later[0].time)} ${PHASE_SENSE[quarterAt(sky.start)]}. С ${PHASE_GENITIVE[later[0].quarter]} ${PHASE_SENSE[later[0].quarter]}, и это сильнее, чем до него. ${PHASE_WINDOW}`,
-    );
-  }
-  const following = atStart.length > 0 ? later : later.slice(1);
-  for (const phase of following) {
-    lines.push(
-      `С ${PHASE_GENITIVE[phase.quarter]} ${weekdayIn(phase.time)} ${PHASE_SENSE[phase.quarter]}, и это сильнее прежнего. ${PHASE_WINDOW}`,
-    );
-  }
-  return lines;
+  if (later.length === 0 && atStart.length === 0) return [];
+  return [PHASE_WINDOW];
 }
 
 function rangeLabel(start: Date): string {
