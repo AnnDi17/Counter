@@ -62,6 +62,23 @@ function skyFor(start: Date, end: Date): WeekSky {
   return sky;
 }
 
+const MOMENT = ' Точный миг в ';
+
+function readingLine(text: string): HTMLParagraphElement {
+  const node = document.createElement('p');
+  const at = text.lastIndexOf(MOMENT);
+  if (at === -1) {
+    node.textContent = text;
+    return node;
+  }
+  node.textContent = text.slice(0, at).trimEnd();
+  const time = document.createElement('span');
+  time.className = 'when';
+  time.textContent = text.slice(at + 1);
+  node.append(time);
+  return node;
+}
+
 function renderReading(reading: WeekReading): DocumentFragment {
   const fragment = document.createDocumentFragment();
   const lead = document.createElement('section');
@@ -70,8 +87,18 @@ function renderReading(reading: WeekReading): DocumentFragment {
   fragment.append(lead);
   for (const day of reading.days) {
     const article = document.createElement('article');
-    article.append(heading('h2', day.label));
-    for (const line of day.lines) article.append(paragraph(line));
+    const head = document.createElement('header');
+    head.className = 'day-head';
+    const comma = day.label.indexOf(', ');
+    head.append(heading('h2', comma === -1 ? day.label : day.label.slice(0, comma)));
+    if (comma !== -1) {
+      const date = document.createElement('p');
+      date.className = 'day-date';
+      date.textContent = day.label.slice(comma + 2);
+      head.append(date);
+    }
+    article.append(head);
+    for (const line of day.lines) article.append(readingLine(line));
     fragment.append(article);
   }
   return fragment;
