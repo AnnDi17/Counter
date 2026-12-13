@@ -27,10 +27,11 @@ test('фраза угла собирается из природы планет 
     }),
     '14:32',
   );
-  assert.match(saturn, /Луна и Сатурн — квадратура/);
-  assert.match(saturn, /Угол негармоничный/);
+  assert.match(saturn, /Луна и Сатурн в квадратуре/);
+  assert.match(saturn, /качества не сходятся/);
   assert.match(saturn, /Луна увлажняет/);
   assert.match(saturn, /Сатурн холодит/);
+  assert.match(saturn, /Точный миг в 14:32/);
 
   const outers = angleSentence(
     angle({
@@ -42,8 +43,8 @@ test('фраза угла собирается из природы планет 
     }),
     '03:05',
   );
-  assert.match(outers, /Уран и Плутон — соединение/);
-  assert.match(outers, /Равенство долгот/);
+  assert.match(outers, /Уран и Плутон сходятся в одном градусе/);
+  assert.equal(outers.includes('одно тело'), false);
   assert.equal(/греет|холодит|увлажняет|вредонос/.test(outers), false);
 
   const bodily = angleSentence(
@@ -56,7 +57,7 @@ test('фраза угла собирается из природы планет 
     }),
     '08:00',
   );
-  assert.match(bodily, /Телесное соединение/);
+  assert.match(bodily, /как одно тело/);
 });
 
 test('неделя 7–13 декабря 2026 читается как качество сезона, без личной судьбы', () => {
@@ -64,12 +65,15 @@ test('неделя 7–13 декабря 2026 читается как качес
   const reading = composeForecast(computeWeek(start, end));
   assert.equal(reading.days.length, 7);
   assert.match(reading.range, /декабр/);
-  assert.match(reading.lead.join('\n'), /Стрельце/);
-  assert.match(reading.lead.join('\n'), /сезон горячий и сухой/);
-  assert.match(reading.lead.join('\n'), /До новолуния/);
-  assert.match(reading.lead.join('\n'), /Луна даёт/);
+  const lead = reading.lead.join('\n');
+  assert.match(lead, /Стрельце/);
+  assert.match(lead, /двутелый/);
+  assert.match(lead, /горячий и сухой/);
+  assert.match(lead, /До новолуния/);
+  assert.match(lead, /не сходятся/);
+  assert.equal(/\d{2}:\d{2}/.test(lead), false);
   assert.match(reading.days[0].label, /понедельник/);
-  assert.match(reading.days[0].lines[0], /Утром Луна в/);
+  assert.match(reading.days[0].lines[0], /Утром Луна /);
   const blob = [reading.range, ...reading.lead, ...reading.days.flatMap((day) => [day.label, ...day.lines])]
     .join('\n')
     .toLowerCase();
@@ -79,6 +83,7 @@ test('неделя 7–13 декабря 2026 читается как качес
   for (const body of ['уран', 'нептун', 'плутон']) {
     assert.equal(blob.includes(body), false, body);
   }
+  assert.equal(blob.includes('точный миг'), true);
 });
 
 test('день без точных событий говорит об этом', () => {
@@ -90,6 +95,6 @@ test('день без точных событий говорит об этом',
   sky.stations = [];
   const reading = composeForecast(sky);
   assert.match(reading.lead.join('\n'), /Луна даёт/);
-  assert.match(reading.days[3].lines.join('\n'), /Точного события нет/);
-  assert.match(reading.days[3].lines[0], /Утром Луна в/);
+  assert.match(reading.days[3].lines.join('\n'), /Точного схождения нет/);
+  assert.match(reading.days[3].lines[0], /Утром Луна /);
 });
