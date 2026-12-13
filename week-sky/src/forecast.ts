@@ -8,10 +8,11 @@ import {
   BODILY,
   NATURE_CLAUSE,
   PHASE_GENITIVE,
-  PHASE_GIVES,
   PHASE_NAME,
+  PHASE_SENSE,
   PHASE_WINDOW,
   QUIET_DAY,
+  READER_KEY,
   SIGN_IN,
   SIGN_INTO,
   SIGNS,
@@ -78,18 +79,35 @@ const ASPECT_IN: Record<AspectKind, string> = {
 
 const SIGN_READING = [
   'равноденственный: в его начале день равен ночи',
-  'твёрдый: тепло, холод, влага и сухость предыдущего знака чувствуются крепче, потому что к ним уже привыкли',
-  'двутелый: берёт свойства двух соседних погод, и конца и начала',
+  'твёрдый: качество предыдущего знака держится крепче',
+  'двутелый: здесь конец одного сезона и начало другого',
   'солнцестоянный: Солнце поворачивает, и начинается лето',
-  'твёрдый: тепло, холод, влага и сухость предыдущего знака чувствуются крепче, потому что к ним уже привыкли',
-  'двутелый: берёт свойства двух соседних погод, и конца и начала',
+  'твёрдый: качество предыдущего знака держится крепче',
+  'двутелый: здесь конец одного сезона и начало другого',
   'равноденственный: в его начале день равен ночи',
-  'твёрдый: тепло, холод, влага и сухость предыдущего знака чувствуются крепче, потому что к ним уже привыкли',
-  'двутелый: берёт свойства двух соседних погод, и конца и начала',
+  'твёрдый: качество предыдущего знака держится крепче',
+  'двутелый: здесь конец одного сезона и начало другого',
   'солнцестоянный: Солнце поворачивает, и начинается зима',
-  'твёрдый: тепло, холод, влага и сухость предыдущего знака чувствуются крепче, потому что к ним уже привыкли',
-  'двутелый: берёт свойства двух соседних погод, и конца и начала',
+  'твёрдый: качество предыдущего знака держится крепче',
+  'двутелый: здесь конец одного сезона и начало другого',
 ] as const;
+
+function temperamentSense(sign: number): string {
+  switch (sign % 4) {
+    case 0:
+      return 'жар делает срок полнее, сухость — скуднее';
+    case 1:
+      return 'сухость и холод делают срок скуднее';
+    case 2:
+      return 'жар и влага делают срок полнее';
+    default:
+      return 'холод делает срок скуднее, влага — полнее';
+  }
+}
+
+function cap(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 function weekdayIn(date: Date): string {
   const label = WEEKDAY_IN[moscowParts(date).weekday];
@@ -98,11 +116,7 @@ function weekdayIn(date: Date): string {
 }
 
 function placeSentence(sign: number): string {
-  return `${SIGN_NAMES_LINE(sign)} ${SIGNS[sign].name} — ${SIGN_READING[sign]}. Знак ${SIGNS[sign].temperament}.`;
-}
-
-function SIGN_NAMES_LINE(sign: number): string {
-  return `Луна ${SIGN_IN[sign]}.`;
+  return `Луна ${SIGN_IN[sign]}. ${cap(temperamentSense(sign))}. ${SIGNS[sign].name} — ${SIGN_READING[sign]}.`;
 }
 
 function naturesOf(event: AngleEvent): string {
@@ -119,7 +133,7 @@ function naturesOf(event: AngleEvent): string {
   let mercury = '';
   const other = event.body1 === 'Mercury' ? event.body2 : event.body2 === 'Mercury' ? event.body1 : null;
   if (other && joined[other]) {
-    mercury = ` Меркурий присоединяется к ${joined[other]} и берёт её качество.`;
+    mercury = ` Меркурий присоединяется к ${joined[other]} и берёт качество этой планеты.`;
   }
   return ` ${clauses.join(', ')}.${mercury}`;
 }
@@ -133,9 +147,9 @@ export function angleSentence(event: AngleEvent, clock: string | null, when?: st
   } else if (event.kind === 'conjunction') {
     sense = `${opener}${who} сходятся в одном градусе.`;
   } else if (event.kind === 'sextile' || event.kind === 'trine') {
-    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки одного рода, качества сходятся, смесь идёт согласно.`;
+    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки одного рода, качества складываются.`;
   } else {
-    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки разного рода, качества не сходятся, смесь идёт вразрез.`;
+    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки разного рода, качества не складываются.`;
   }
   const timed = clock ? ` Точный миг в ${clock}.` : '';
   return `${sense}${naturesOf(event)}${timed}`;
@@ -145,10 +159,10 @@ function ingressSentence(event: IngressEvent): string {
   const clock = formatMoscowClock(event.time);
   const sign = SIGNS[event.signIndex];
   if (event.body === 'Moon') {
-    return `Луна входит ${SIGN_INTO[event.signIndex]}. ${sign.name} — ${SIGN_READING[event.signIndex]}. Знак ${sign.temperament}. Точный миг в ${clock}.`;
+    return `Луна входит ${SIGN_INTO[event.signIndex]}. ${cap(temperamentSense(event.signIndex))}. ${sign.name} — ${SIGN_READING[event.signIndex]}. Точный миг в ${clock}.`;
   }
   const retro = event.direction === 'retrograde' ? ' Движение попятное, поэтому вход идёт вспять.' : '';
-  return `${BODIES[event.body].name} входит ${SIGN_INTO[event.signIndex]}. ${sign.name} — ${SIGN_READING[event.signIndex]}. Знак ${sign.temperament}.${retro} Точный миг в ${clock}.`;
+  return `${BODIES[event.body].name} входит ${SIGN_INTO[event.signIndex]}. ${cap(temperamentSense(event.signIndex))}. ${sign.name} — ${SIGN_READING[event.signIndex]}.${retro} Точный миг в ${clock}.`;
 }
 
 function phaseTitle(quarter: PhaseEvent['quarter']): string {
@@ -158,7 +172,7 @@ function phaseTitle(quarter: PhaseEvent['quarter']): string {
 
 function phaseSentence(event: PhaseEvent): string {
   const clock = formatMoscowClock(event.time);
-  return `${phaseTitle(event.quarter)}. С этой фазы Луна сильнее производит ${PHASE_GIVES[event.quarter]}. ${PHASE_WINDOW} Точный миг в ${clock}.`;
+  return `${phaseTitle(event.quarter)}. С этой фазы Луна ${PHASE_SENSE[event.quarter]}, и это сильнее, чем до неё. ${PHASE_WINDOW} Точный миг в ${clock}.`;
 }
 
 function classical(body: BodyId): boolean {
@@ -210,16 +224,16 @@ function seasonLines(sky: WeekSky): string[] {
   if (ingresses.length === 0) {
     const sign = SIGNS[sun.signIndex];
     return [
-      `На этой неделе Солнце ${SIGN_IN[sun.signIndex]}. ${sign.name} — ${SIGN_READING[sun.signIndex]}. Знак ${sign.temperament}: таким держится качество сезона.`,
+      `На этой неделе Солнце ${SIGN_IN[sun.signIndex]}, знак ${sign.temperament}: ${temperamentSense(sun.signIndex)}. ${sign.name} — ${SIGN_READING[sun.signIndex]}.`,
     ];
   }
   const lines = [
-    `До входа Солнца сезон держит ${SIGNS[sun.signIndex].name}: ${SIGN_READING[sun.signIndex]}. Знак ${SIGNS[sun.signIndex].temperament}.`,
+    `До входа Солнца сезон держит ${SIGNS[sun.signIndex].name}, знак ${SIGNS[sun.signIndex].temperament}: ${temperamentSense(sun.signIndex)}. ${SIGN_READING[sun.signIndex]}.`,
   ];
   for (const event of ingresses) {
     const sign = SIGNS[event.signIndex];
     lines.push(
-      `${weekdayIn(event.time).replace(/^./, (letter) => letter.toUpperCase())} Солнце входит ${SIGN_INTO[event.signIndex]}. ${sign.name} — ${SIGN_READING[event.signIndex]}. Дальше сезон ${sign.temperament}.`,
+      `${cap(weekdayIn(event.time))} Солнце входит ${SIGN_INTO[event.signIndex]}. ${cap(temperamentSense(event.signIndex))}. ${sign.name} — ${SIGN_READING[event.signIndex]}.`,
     );
   }
   return lines;
@@ -229,21 +243,21 @@ function moonLines(sky: WeekSky): string[] {
   const later = sky.phases.filter((event) => event.time.getTime() > sky.start.getTime());
   const atStart = sky.phases.filter((event) => event.time.getTime() <= sky.start.getTime());
   if (later.length === 0 && atStart.length === 0) {
-    return [`Луна даёт ${PHASE_GIVES[quarterAt(sky.start)]}.`];
+    return [`Луна ${PHASE_SENSE[quarterAt(sky.start)]}.`];
   }
   const lines: string[] = [];
   if (atStart.length > 0) {
     const phase = atStart[0];
-    lines.push(`В начале недели ${PHASE_NAME[phase.quarter]}: Луна даёт ${PHASE_GIVES[phase.quarter]}. ${PHASE_WINDOW}`);
+    lines.push(`В начале недели ${PHASE_NAME[phase.quarter]}: Луна ${PHASE_SENSE[phase.quarter]}. ${PHASE_WINDOW}`);
   } else {
     lines.push(
-      `До ${PHASE_GENITIVE[later[0].quarter]} ${weekdayIn(later[0].time)} Луна даёт ${PHASE_GIVES[quarterAt(sky.start)]}. С ${PHASE_GENITIVE[later[0].quarter]} она сильнее производит ${PHASE_GIVES[later[0].quarter]}. ${PHASE_WINDOW}`,
+      `До ${PHASE_GENITIVE[later[0].quarter]} ${weekdayIn(later[0].time)} Луна ${PHASE_SENSE[quarterAt(sky.start)]}. С ${PHASE_GENITIVE[later[0].quarter]} Луна ${PHASE_SENSE[later[0].quarter]}, и это сильнее, чем до него. ${PHASE_WINDOW}`,
     );
   }
   const following = atStart.length > 0 ? later : later.slice(1);
   for (const phase of following) {
     lines.push(
-      `С ${PHASE_GENITIVE[phase.quarter]} ${weekdayIn(phase.time)} Луна сильнее производит ${PHASE_GIVES[phase.quarter]}. ${PHASE_WINDOW}`,
+      `С ${PHASE_GENITIVE[phase.quarter]} ${weekdayIn(phase.time)} Луна ${PHASE_SENSE[phase.quarter]}, и это сильнее прежнего. ${PHASE_WINDOW}`,
     );
   }
   return lines;
@@ -267,7 +281,7 @@ function dayLabel(date: Date): string {
 }
 
 export function composeForecast(sky: WeekSky): WeekReading {
-  const lead = [...seasonLines(sky), ...moonLines(sky)];
+  const lead = [READER_KEY, ...seasonLines(sky), ...moonLines(sky)];
   const sunMoon = sky.angles
     .filter((event) => event.body1 === 'Sun' && event.body2 === 'Moon')
     .sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -301,7 +315,7 @@ export function composeForecast(sky: WeekSky): WeekReading {
     timed.sort((a, b) => a.time - b.time);
     const morning =
       previousSign === moonSign
-        ? `Утром Луна всё ещё ${SIGN_IN[moonSign]}, знак ${SIGNS[moonSign].temperament}.`
+        ? `Утром Луна всё ещё ${SIGN_IN[moonSign]}: ${temperamentSense(moonSign)}.`
         : `Утром ${placeSentence(moonSign)}`;
     previousSign = moonSign;
     const lines = [morning, ...timed.map((item) => item.text)];

@@ -8,6 +8,7 @@ import {
   DIRECT,
   DISCLAIMER,
   NEXT_WEEK,
+  READER_KEY,
   POSITIONS,
   PREV_WEEK,
   RETROGRADE,
@@ -79,12 +80,22 @@ function readingLine(text: string): HTMLParagraphElement {
   return node;
 }
 
+function kicker(text: string): HTMLParagraphElement {
+  return paragraph(text, 'kicker');
+}
+
 function renderReading(reading: WeekReading): DocumentFragment {
   const fragment = document.createDocumentFragment();
+  fragment.append(kicker('Как читать'));
   const lead = document.createElement('section');
-  lead.className = 'lead';
-  for (const line of reading.lead) lead.append(paragraph(line));
+  lead.className = 'group lead';
+  for (const line of reading.lead) {
+    lead.append(paragraph(line, line === READER_KEY ? 'key' : undefined));
+  }
   fragment.append(lead);
+  fragment.append(kicker('По дням'));
+  const days = document.createElement('div');
+  days.className = 'group';
   for (const day of reading.days) {
     const article = document.createElement('article');
     const head = document.createElement('header');
@@ -99,13 +110,15 @@ function renderReading(reading: WeekReading): DocumentFragment {
     }
     article.append(head);
     for (const line of day.lines) article.append(readingLine(line));
-    fragment.append(article);
+    days.append(article);
   }
+  fragment.append(days);
   return fragment;
 }
 
 function renderPositions(sky: WeekSky): HTMLElement {
   const details = document.createElement('details');
+  details.className = 'group';
   const summary = document.createElement('summary');
   summary.textContent = POSITIONS;
   details.append(summary);
@@ -138,7 +151,8 @@ function render(): void {
 function mount(): void {
   const app = document.querySelector('#app');
   if (!app) return;
-  app.append(heading('h1', TITLE));
+  const title = heading('h1', TITLE);
+  title.className = 'title';
   const range = document.createElement('p');
   range.id = 'range';
   range.className = 'range';
@@ -146,14 +160,16 @@ function mount(): void {
   nav.className = 'nav';
   const prev = document.createElement('button');
   prev.type = 'button';
+  prev.className = 'quiet';
   prev.textContent = PREV_WEEK;
   const next = document.createElement('button');
   next.type = 'button';
+  next.className = 'primary';
   next.textContent = NEXT_WEEK;
   nav.append(prev, next);
   const out = document.createElement('div');
   out.id = 'out';
-  app.append(range, nav, out);
+  app.append(title, range, nav, out);
   prev.addEventListener('click', () => {
     weekStart = addWeeks(weekStart, -1);
     cached = null;
