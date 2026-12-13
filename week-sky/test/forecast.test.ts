@@ -28,10 +28,10 @@ test('фраза угла собирается из природы планет 
     '14:32',
   );
   assert.match(saturn, /Луна и Сатурн в квадратуре/);
-  assert.match(saturn, /качества не складываются/);
-  assert.match(saturn, /скуднее/);
-  assert.match(saturn, /Луна увлажняет/);
-  assert.match(saturn, /Сатурн холодит/);
+  assert.match(saturn, /действие в одну сторону не складывается/);
+  assert.match(saturn, /дело идёт медленнее и тяжелее/);
+  assert.match(saturn, /Луна ведёт сами дни/);
+  assert.match(saturn, /Сатурн тормозит/);
   assert.match(saturn, /Точный миг в 14:32/);
 
   const outers = angleSentence(
@@ -67,15 +67,21 @@ test('неделя 7–13 декабря 2026 читается как качес
   assert.equal(reading.days.length, 7);
   assert.match(reading.range, /декабр/);
   const lead = reading.lead.join('\n');
+  assert.match(reading.lead[0], /^Вывод\. До новолуния в среду время закрывать начатое/);
+  assert.match(reading.lead[0], /С новолуния новое получает ход/);
+  assert.match(reading.lead[0], /Солнце в Стрельце держит неделю деятельной/);
+  assert.match(lead, /Новолуние открывает ход новому/);
+  assert.equal(lead.includes('воздух'), false);
+  assert.equal(lead.includes('погод'), false);
+  assert.equal(lead.includes('дни пустеют'), false);
+  assert.equal(lead.includes('дни растут'), false);
   assert.match(lead, /Стрельце/);
-  assert.match(lead, /двутелый/);
-  assert.match(lead, /горячий и сухой/);
-  assert.match(lead, /Жар и влага делают срок полнее/);
-  assert.match(lead, /полнее/);
-  assert.match(lead, /скуднее/);
+  assert.match(lead, /двойной/);
+  assert.equal(lead.includes('срок'), false);
+  assert.equal(lead.includes('полнее'), false);
   assert.equal(lead.includes('тепло, холод, влага и сухость'), false);
   assert.match(lead, /До новолуния/);
-  assert.match(lead, /не складываются/);
+  assert.match(lead, /не складывается/);
   assert.equal(/\d{2}:\d{2}/.test(lead), false);
   assert.match(reading.days[0].label, /понедельник/);
   assert.match(reading.days[0].lines[0], /Утром Луна /);
@@ -99,7 +105,10 @@ test('день без точных событий говорит об этом',
   sky.phases = [];
   sky.stations = [];
   const reading = composeForecast(sky);
-  assert.match(reading.lead.join('\n'), /делает срок/);
+  assert.match(reading.lead[0], /^Вывод\./);
+  assert.match(reading.lead[0], /начатое|новое получает ход|неделю деятельной/);
+  assert.equal(reading.lead[0].includes('воздух'), false);
+  assert.equal(reading.lead.join('\n').includes('срок'), false);
   assert.match(reading.days[3].lines.join('\n'), /Точного схождения нет/);
   assert.match(reading.days[3].lines[0], /Утром Луна /);
 });
