@@ -120,11 +120,61 @@ export const SIGN_NAMES = [
 export interface SignRecord {
   name: (typeof SIGN_NAMES)[number];
   element: string;
+  temperament: string;
   triangle: string;
   cross: string;
   equinoxOrSolstice: string | null;
   domicileBody: BodyId;
 }
+
+// Падежи для фразы. Именительный уже в SIGN_NAMES.
+export const SIGN_IN = [
+  'в Овне',
+  'в Тельце',
+  'в Близнецах',
+  'в Раке',
+  'во Льве',
+  'в Деве',
+  'в Весах',
+  'в Скорпионе',
+  'в Стрельце',
+  'в Козероге',
+  'в Водолее',
+  'в Рыбах',
+] as const;
+
+export const SIGN_INTO = [
+  'в Овна',
+  'в Тельца',
+  'в Близнецов',
+  'в Рака',
+  'во Льва',
+  'в Деву',
+  'в Весы',
+  'в Скорпиона',
+  'в Стрельца',
+  'в Козерога',
+  'в Водолея',
+  'в Рыб',
+] as const;
+
+export const NATURE_CLAUSE: Partial<Record<BodyId, string>> = {
+  Sun: 'Солнце греет',
+  Moon: 'Луна увлажняет',
+  Mercury: 'Меркурий быстро меняется',
+  Venus: 'Венера увлажняет и благотворна',
+  Mars: 'Марс сушит, жжёт и вредоносен',
+  Jupiter: 'Юпитер греет и благотворен',
+  Saturn: 'Сатурн холодит и вредоносен',
+};
+
+export const PHASE_GIVES = ['влагу', 'тепло', 'сухость', 'холод'] as const;
+export const PHASE_GENITIVE = ['новолуния', 'первой четверти', 'полнолуния', 'третьей четверти'] as const;
+
+const HOT_DRY = 'горячий и сухой';
+const COLD_DRY = 'сухой и холодный';
+const HOT_WET = 'горячий и влажный';
+const COLD_WET = 'холодный и влажный';
 
 const FIRE = 'огненный, горячий и сухой, Лилли XVI';
 const EARTH = 'земной, сухой и холодный, Лилли XVI';
@@ -144,31 +194,31 @@ const EQUINOX = 'равноденственный, Птолемей I.11';
 const SOLSTICE = 'солнцестоянный, Птолемей I.11';
 
 export const SIGNS: readonly SignRecord[] = [
-  { name: 'Овен', element: FIRE, triangle: TRI_FIRE, cross: CARDINAL, equinoxOrSolstice: EQUINOX, domicileBody: 'Mars' },
-  { name: 'Телец', element: EARTH, triangle: TRI_EARTH, cross: FIXED, equinoxOrSolstice: null, domicileBody: 'Venus' },
-  { name: 'Близнецы', element: AIR, triangle: TRI_AIR, cross: MUTABLE, equinoxOrSolstice: null, domicileBody: 'Mercury' },
-  { name: 'Рак', element: WATER, triangle: TRI_WATER, cross: CARDINAL, equinoxOrSolstice: SOLSTICE, domicileBody: 'Moon' },
-  { name: 'Лев', element: FIRE, triangle: TRI_FIRE, cross: FIXED, equinoxOrSolstice: null, domicileBody: 'Sun' },
-  { name: 'Дева', element: EARTH, triangle: TRI_EARTH, cross: MUTABLE, equinoxOrSolstice: null, domicileBody: 'Mercury' },
-  { name: 'Весы', element: AIR, triangle: TRI_AIR, cross: CARDINAL, equinoxOrSolstice: EQUINOX, domicileBody: 'Venus' },
-  { name: 'Скорпион', element: WATER, triangle: TRI_WATER, cross: FIXED, equinoxOrSolstice: null, domicileBody: 'Mars' },
-  { name: 'Стрелец', element: FIRE, triangle: TRI_FIRE, cross: MUTABLE, equinoxOrSolstice: null, domicileBody: 'Jupiter' },
-  { name: 'Козерог', element: EARTH, triangle: TRI_EARTH, cross: CARDINAL, equinoxOrSolstice: SOLSTICE, domicileBody: 'Saturn' },
-  { name: 'Водолей', element: AIR, triangle: TRI_AIR, cross: FIXED, equinoxOrSolstice: null, domicileBody: 'Saturn' },
-  { name: 'Рыбы', element: WATER, triangle: TRI_WATER, cross: MUTABLE, equinoxOrSolstice: null, domicileBody: 'Jupiter' },
+  { name: 'Овен', element: FIRE, temperament: HOT_DRY, triangle: TRI_FIRE, cross: CARDINAL, equinoxOrSolstice: EQUINOX, domicileBody: 'Mars' },
+  { name: 'Телец', element: EARTH, temperament: COLD_DRY, triangle: TRI_EARTH, cross: FIXED, equinoxOrSolstice: null, domicileBody: 'Venus' },
+  { name: 'Близнецы', element: AIR, temperament: HOT_WET, triangle: TRI_AIR, cross: MUTABLE, equinoxOrSolstice: null, domicileBody: 'Mercury' },
+  { name: 'Рак', element: WATER, temperament: COLD_WET, triangle: TRI_WATER, cross: CARDINAL, equinoxOrSolstice: SOLSTICE, domicileBody: 'Moon' },
+  { name: 'Лев', element: FIRE, temperament: HOT_DRY, triangle: TRI_FIRE, cross: FIXED, equinoxOrSolstice: null, domicileBody: 'Sun' },
+  { name: 'Дева', element: EARTH, temperament: COLD_DRY, triangle: TRI_EARTH, cross: MUTABLE, equinoxOrSolstice: null, domicileBody: 'Mercury' },
+  { name: 'Весы', element: AIR, temperament: HOT_WET, triangle: TRI_AIR, cross: CARDINAL, equinoxOrSolstice: EQUINOX, domicileBody: 'Venus' },
+  { name: 'Скорпион', element: WATER, temperament: COLD_WET, triangle: TRI_WATER, cross: FIXED, equinoxOrSolstice: null, domicileBody: 'Mars' },
+  { name: 'Стрелец', element: FIRE, temperament: HOT_DRY, triangle: TRI_FIRE, cross: MUTABLE, equinoxOrSolstice: null, domicileBody: 'Jupiter' },
+  { name: 'Козерог', element: EARTH, temperament: COLD_DRY, triangle: TRI_EARTH, cross: CARDINAL, equinoxOrSolstice: SOLSTICE, domicileBody: 'Saturn' },
+  { name: 'Водолей', element: AIR, temperament: HOT_WET, triangle: TRI_AIR, cross: FIXED, equinoxOrSolstice: null, domicileBody: 'Saturn' },
+  { name: 'Рыбы', element: WATER, temperament: COLD_WET, triangle: TRI_WATER, cross: MUTABLE, equinoxOrSolstice: null, domicileBody: 'Jupiter' },
 ];
 
-export const TITLE = 'Недельное небо';
+export const TITLE = 'Прогноз на неделю';
 export const DISCLAIMER =
-  'Расчёт показывает положение светил и планет; фраза рядом — традиционное соответствие из названного текста, а не предсказание события; без времени и места рождения личного гороскопа нет.';
+  'Общее качество сезона берётся у Солнца, Птолемей II.10. Фаза Луны и её углы к Солнцу держат качество промежутка, Птолемей II.13. Влага, тепло, сухость и холод четвертей — Птолемей I.8. Гармония угла — Птолемей I.13. Природа планет — Птолемей I.4 и I.5. Стихия знака — Лилли XVI. Времени рождения нет: это общее небо.';
 export const WEEK_NOTE = 'Неделя — гражданская граница, понедельник 00:00 по часам Москвы.';
 export const WEEK_EXCLUSIVE = 'Следующий понедельник 00:00 не входит.';
 export const ACCURACY =
   'Точность положений: Astronomy Engine, в пределах ±1 угловой минуты по README библиотеки. На экране градусы и угловые минуты, без секунд дуги. Время события — до минуты.';
 export const ROOT_TOLERANCE = 'Момент корня ищется с допуском 1 с.';
 
-export const PREV_WEEK = 'Предыдущая неделя';
-export const NEXT_WEEK = 'Следующая неделя';
+export const PREV_WEEK = 'Предыдущая';
+export const NEXT_WEEK = 'Следующая';
 export const SIGN_WORD = 'Знак';
 export const SIGN_UNSELECTED = 'знак не выбран';
 
@@ -176,7 +226,14 @@ export const COL_BODY = 'Тело';
 export const COL_DEGREE = 'Градус в знаке';
 export const COL_SIGN = 'Знак';
 export const COL_DIRECTION = 'Направление долготы';
-export const POSITIONS = 'Положения';
+export const POSITIONS = 'Положения в понедельник';
+export const ANGLE_HOLDS = 'Этот угол держит качество до следующего угла Солнца и Луны.';
+export const PHASE_WINDOW = 'Смена около трёх дней до фазы и около трёх дней после.';
+export const QUIET_DAY = 'Точного события нет.';
+export const TONE_HARMONIC = 'Угол гармоничный';
+export const TONE_DISHARMONIC = 'Угол негармоничный';
+export const TONE_BODILY = 'Телесное соединение';
+export const TONE_EQUALITY = 'Равенство долгот';
 
 export const DIRECT = 'прямое';
 export const RETROGRADE = 'попятное';
@@ -269,6 +326,13 @@ export function screenStrings(): string[] {
     COL_SIGN,
     COL_DIRECTION,
     POSITIONS,
+    ANGLE_HOLDS,
+    PHASE_WINDOW,
+    QUIET_DAY,
+    TONE_HARMONIC,
+    TONE_DISHARMONIC,
+    TONE_BODILY,
+    TONE_EQUALITY,
     DIRECT,
     RETROGRADE,
     INGRESS_HEADING,
