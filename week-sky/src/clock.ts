@@ -105,6 +105,27 @@ export function addWeeks(mondayStart: Date, weeks: number): Date {
   return moscowWallToUtc(shifted.year, shifted.month, shifted.day, 0, 0, 0);
 }
 
+export function mondayKey(mondayStart: Date): string {
+  const parts = moscowParts(mondayStart);
+  const month = String(parts.month).padStart(2, '0');
+  const day = String(parts.day).padStart(2, '0');
+  return `${parts.year}-${month}-${day}`;
+}
+
+export function mondayFromKey(key: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const date = moscowWallToUtc(year, month, day, 0, 0, 0);
+  const parts = moscowParts(date);
+  if (parts.year !== year || parts.month !== month || parts.day !== day) return null;
+  if (parts.weekday !== 'Monday') return null;
+  return date;
+}
+
 export function addMoscowDays(origin: Date, days: number): Date {
   const parts = moscowParts(origin);
   const shifted = shiftCalendar(parts.year, parts.month, parts.day, days);

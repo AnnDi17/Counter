@@ -227,6 +227,7 @@ export const ROOT_TOLERANCE = 'Момент корня ищется с допу�
 
 export const PREV_WEEK = 'Предыдущая';
 export const NEXT_WEEK = 'Следующая';
+export const ERROR_RETRY = 'Нажмите «Предыдущая» или «Следующая», чтобы открыть другую неделю.';
 export const SIGN_WORD = 'Знак';
 export const SIGN_UNSELECTED = 'знак не выбран';
 
@@ -327,6 +328,7 @@ export function screenStrings(): string[] {
     ROOT_TOLERANCE,
     PREV_WEEK,
     NEXT_WEEK,
+    ERROR_RETRY,
     SIGN_WORD,
     SIGN_UNSELECTED,
     COL_BODY,

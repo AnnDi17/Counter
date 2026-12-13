@@ -1,4 +1,4 @@
-import { addWeeks, weekContaining } from './clock.ts';
+import { addWeeks, mondayFromKey, mondayKey, weekContaining } from './clock.ts';
 import { computeWeek, type WeekSky } from './events.ts';
 import { composeForecast, type WeekReading } from './forecast.ts';
 import { formatDegMin } from './format.ts';
@@ -7,6 +7,7 @@ import {
   BODIES,
   DIRECT,
   DISCLAIMER,
+  ERROR_RETRY,
   NEXT_WEEK,
   READER_KEY,
   POSITIONS,
@@ -22,7 +23,7 @@ interface TelegramWebApp {
   expand(): void;
 }
 
-let weekStart = weekContaining(new Date()).start;
+let weekStart = mondayFromKey(new URLSearchParams(location.search).get('week') ?? '') ?? weekContaining(new Date()).start;
 let cached: { key: number; sky: WeekSky } | null = null;
 
 function telegramWebApp(): TelegramWebApp | null {
@@ -52,8 +53,16 @@ function heading(level: 'h1' | 'h2', text: string): HTMLHeadingElement {
 }
 
 function errorText(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
-  return String(err);
+  const detail = err instanceof Error && err.message ? err.message : String(err);
+  return `${detail} ${ERROR_RETRY}`;
+}
+
+function syncWeekUrl(): void {
+  const url = new URL(location.href);
+  const key = mondayKey(weekStart);
+  if (url.searchParams.get('week') === key) return;
+  url.searchParams.set('week', key);
+  history.replaceState(null, '', url);
 }
 
 function skyFor(start: Date, end: Date): WeekSky {
@@ -144,7 +153,9 @@ function render(): void {
     range.textContent = reading.range;
     out.replaceChildren(renderReading(reading), renderPositions(sky), paragraph(DISCLAIMER, 'note'), paragraph(ACCURACY, 'note'));
   } catch (err) {
-    out.replaceChildren(paragraph(errorText(err)));
+    const failure = paragraph(errorText(err));
+    failure.setAttribute('role', 'alert');
+    out.replaceChildren(failure);
   }
 }
 
@@ -156,6 +167,7 @@ function mount(): void {
   const range = document.createElement('p');
   range.id = 'range';
   range.className = 'range';
+  range.setAttribute('aria-live', 'polite');
   const nav = document.createElement('div');
   nav.className = 'nav';
   const prev = document.createElement('button');
@@ -169,17 +181,21 @@ function mount(): void {
   nav.append(prev, next);
   const out = document.createElement('div');
   out.id = 'out';
+  out.setAttribute('aria-live', 'polite');
   app.append(title, range, nav, out);
   prev.addEventListener('click', () => {
     weekStart = addWeeks(weekStart, -1);
     cached = null;
+    syncWeekUrl();
     render();
   });
   next.addEventListener('click', () => {
     weekStart = addWeeks(weekStart, 1);
     cached = null;
+    syncWeekUrl();
     render();
   });
+  syncWeekUrl();
   render();
   bootTelegram();
 }
