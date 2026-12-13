@@ -29,9 +29,9 @@ test('фраза угла собирается из природы планет 
   );
   assert.match(saturn, /Луна и Сатурн в квадратуре/);
   assert.match(saturn, /действие в одну сторону не складывается/);
-  assert.match(saturn, /дни пустеют/);
-  assert.match(saturn, /Луна даёт влагу/);
-  assert.match(saturn, /Сатурн холодит/);
+  assert.match(saturn, /всему, что растёт, труднее/);
+  assert.match(saturn, /Луна делает воздух влажнее/);
+  assert.match(saturn, /Сатурн холодит воздух/);
   assert.match(saturn, /Точный миг в 14:32/);
 
   const outers = angleSentence(
@@ -67,10 +67,12 @@ test('неделя 7–13 декабря 2026 читается как качес
   assert.equal(reading.days.length, 7);
   assert.match(reading.range, /декабр/);
   const lead = reading.lead.join('\n');
-  assert.match(reading.lead[0], /^Вывод\. До новолуния в среду дни пустеют/);
-  assert.match(reading.lead[0], /С новолуния дни растут/);
-  assert.match(reading.lead[0], /Солнце в Стрельце тянет в обе стороны/);
-  assert.match(lead, /Рост — тепло и влажность прибавляют самим дням/);
+  assert.match(reading.lead[0], /^Вывод\. До новолуния в среду воздух холоднее, и всему, что растёт, труднее/);
+  assert.match(reading.lead[0], /С новолуния воздух влажнее, и всему, что растёт, легче/);
+  assert.match(reading.lead[0], /Солнце в Стрельце и греет воздух, и сушит его/);
+  assert.match(lead, /Холод — воздух жёстче/);
+  assert.equal(lead.includes('дни пустеют'), false);
+  assert.equal(lead.includes('дни растут'), false);
   assert.match(lead, /Стрельце/);
   assert.match(lead, /двутелый/);
   assert.equal(lead.includes('срок'), false);
@@ -102,7 +104,8 @@ test('день без точных событий говорит об этом',
   sky.stations = [];
   const reading = composeForecast(sky);
   assert.match(reading.lead[0], /^Вывод\./);
-  assert.match(reading.lead[0], /дни растут|дни пустеют/);
+  assert.match(reading.lead[0], /воздух/i);
+  assert.match(reading.lead[0], /всему, что растёт/);
   assert.equal(reading.lead.join('\n').includes('срок'), false);
   assert.match(reading.days[3].lines.join('\n'), /Точного схождения нет/);
   assert.match(reading.days[3].lines[0], /Утром Луна /);
