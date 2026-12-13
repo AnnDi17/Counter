@@ -1,14 +1,24 @@
+import { birthInstant, findPlaces, natalChart, type BirthPlace, type NatalChart } from './birth.ts';
 import { addWeeks, mondayFromKey, mondayKey, weekContaining } from './clock.ts';
 import { computeWeek, type WeekSky } from './events.ts';
 import { composeForecast, type WeekReading } from './forecast.ts';
 import { formatDegMin } from './format.ts';
 import {
   ACCURACY,
+  BIRTH_DATE,
+  BIRTH_GO,
+  BIRTH_MISS,
+  BIRTH_OTHER,
+  BIRTH_PICK,
+  BIRTH_PLACE,
+  BIRTH_TIME,
+  BIRTH_TIME_HINT,
   BODIES,
   DIRECT,
   DISCLAIMER,
   ERROR_RETRY,
   NEXT_WEEK,
+  PERSONAL_NOTE,
   POSITIONS,
   PREV_WEEK,
   RETROGRADE,
@@ -25,8 +35,39 @@ interface TelegramWebApp {
 const DAY_NAMES = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const BIRTH_KEY = 'nedelnoe-nebo-birth';
+
+interface SavedBirth {
+  date: string;
+  time: string;
+  place: BirthPlace;
+}
+
 let weekStart = mondayFromKey(new URLSearchParams(location.search).get('week') ?? '') ?? weekContaining(new Date()).start;
 let cached: { key: number; sky: WeekSky } | null = null;
+let savedBirth = readBirth();
+let natal: NatalChart | null = chartFrom(savedBirth);
+
+function readBirth(): SavedBirth | null {
+  try {
+    const raw = localStorage.getItem(BIRTH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedBirth>;
+    if (!parsed.date || !parsed.place?.timezone || !parsed.place.label) return null;
+    return { date: parsed.date, time: parsed.time ?? '', place: parsed.place };
+  } catch {
+    return null;
+  }
+}
+
+function chartFrom(birth: SavedBirth | null): NatalChart | null {
+  if (!birth) return null;
+  try {
+    return natalChart(birthInstant(birth.date, birth.time, birth.place.timezone), birth.place.label, birth.time !== '');
+  } catch {
+    return null;
+  }
+}
 
 function telegramWebApp(): TelegramWebApp | null {
   const host = (window as Window & { Telegram?: { WebApp?: TelegramWebApp } }).Telegram;
@@ -181,9 +222,10 @@ function render(): void {
   try {
     const end = addWeeks(weekStart, 1);
     const sky = skyFor(weekStart, end);
-    const reading = composeForecast(sky);
+    const reading = composeForecast(sky, natal ?? undefined);
     range.textContent = reading.range;
-    out.replaceChildren(renderReading(reading), renderPositions(sky), paragraph(DISCLAIMER, 'note'), accuracyNote());
+    const note = natal ? PERSONAL_NOTE : DISCLAIMER;
+    out.replaceChildren(renderReading(reading), renderPositions(sky), paragraph(note, 'note'), accuracyNote());
   } catch (err) {
     const failure = paragraph(errorText(err), 'alert');
     failure.setAttribute('role', 'alert');
@@ -245,7 +287,7 @@ function mount(): void {
   reading.tabIndex = -1;
   const out = document.createElement('div');
   out.id = 'out';
-  reading.append(out);
+  reading.append(birthForm(), out);
   app.append(rail, reading, dock);
   const wide = window.matchMedia('(min-width: 960px)');
   const placeDock = (): void => {
@@ -259,6 +301,118 @@ function mount(): void {
   syncWeekUrl();
   render();
   bootTelegram();
+}
+
+function labeled(title: string, input: HTMLInputElement): HTMLLabelElement {
+  const node = document.createElement('label');
+  const caption = document.createElement('span');
+  caption.textContent = title;
+  node.append(caption, input);
+  return node;
+}
+
+function birthForm(): HTMLFormElement {
+  const form = document.createElement('form');
+  form.className = 'birth';
+  const date = document.createElement('input');
+  date.type = 'date';
+  date.name = 'date';
+  date.required = true;
+  date.setAttribute('autocomplete', 'bday');
+  date.value = savedBirth?.date ?? '';
+  const time = document.createElement('input');
+  time.type = 'time';
+  time.name = 'time';
+  time.autocomplete = 'off';
+  time.value = savedBirth?.time ?? '';
+  const place = document.createElement('input');
+  place.type = 'text';
+  place.name = 'place';
+  place.required = true;
+  place.autocomplete = 'off';
+  place.enterKeyHint = 'search';
+  place.value = savedBirth?.place.label ?? '';
+  const go = document.createElement('button');
+  go.type = 'submit';
+  go.className = 'primary';
+  go.textContent = BIRTH_GO;
+  const picks = document.createElement('div');
+  picks.className = 'picks';
+  const status = paragraph('', 'note');
+  const other = document.createElement('button');
+  other.type = 'button';
+  other.className = 'text';
+  other.textContent = BIRTH_OTHER;
+  other.hidden = savedBirth === null;
+  form.append(
+    labeled(BIRTH_DATE, date),
+    labeled(BIRTH_TIME, time),
+    labeled(BIRTH_PLACE, place),
+    paragraph(BIRTH_TIME_HINT, 'note'),
+    go,
+    picks,
+    status,
+    other,
+  );
+
+  const choose = (hit: BirthPlace): void => {
+    savedBirth = { date: date.value, time: time.value, place: hit };
+    localStorage.setItem(BIRTH_KEY, JSON.stringify(savedBirth));
+    place.value = hit.label;
+    picks.replaceChildren();
+    status.textContent = '';
+    other.hidden = false;
+    natal = chartFrom(savedBirth);
+    render();
+  };
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    picks.replaceChildren();
+    status.textContent = '';
+    go.disabled = true;
+    void findPlaces(place.value)
+      .then((found) => {
+        if (found.length === 0) {
+          status.textContent = BIRTH_MISS;
+          return;
+        }
+        if (found.length === 1) {
+          choose(found[0]);
+          return;
+        }
+        status.textContent = BIRTH_PICK;
+        for (const hit of found) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'pick';
+          button.textContent = hit.label;
+          button.addEventListener('click', () => choose(hit));
+          picks.append(button);
+        }
+      })
+      .catch((err: unknown) => {
+        status.textContent = err instanceof Error && err.message ? err.message : BIRTH_MISS;
+      })
+      .finally(() => {
+        go.disabled = false;
+      });
+  });
+
+  other.addEventListener('click', () => {
+    savedBirth = null;
+    natal = null;
+    localStorage.removeItem(BIRTH_KEY);
+    date.value = '';
+    time.value = '';
+    place.value = '';
+    picks.replaceChildren();
+    status.textContent = '';
+    other.hidden = true;
+    render();
+  });
+
+  return form;
 }
 
 mount();

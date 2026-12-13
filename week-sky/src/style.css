@@ -206,6 +206,59 @@ body {
   outline-offset: 4px;
 }
 
+.birth {
+  display: grid;
+  gap: 12px;
+  max-width: 28rem;
+  margin-bottom: 1.75rem;
+}
+
+.birth label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.birth input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.birth .note {
+  font-weight: 400;
+}
+
+.picks {
+  display: grid;
+  gap: 8px;
+}
+
+button.pick,
+button.text {
+  width: 100%;
+  padding: 12px 14px;
+  color: var(--read-ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+
+button.text {
+  width: auto;
+  padding: 8px 0;
+  border: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .lead p,
 article p,
 .note,
