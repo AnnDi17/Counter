@@ -185,7 +185,6 @@ function render(): void {
     const reading = composeForecast(sky);
     range.textContent = reading.range;
     out.replaceChildren(renderReading(reading), renderPositions(sky), paragraph(DISCLAIMER, 'note'), accuracyNote());
-    fitReadingEdge();
   } catch (err) {
     const failure = paragraph(errorText(err), 'alert');
     failure.setAttribute('role', 'alert');
@@ -201,30 +200,6 @@ function shiftWeek(weeks: number): void {
   const reading = document.querySelector('#reading');
   if (reading instanceof HTMLElement) reading.scrollTo(0, 0);
   window.scrollTo(0, 0);
-  fitReadingEdge();
-}
-
-function fitReadingEdge(): void {
-  const reading = document.querySelector('#reading');
-  if (!(reading instanceof HTMLElement)) return;
-  const view = reading.getBoundingClientRect();
-  if (view.height < 40) return;
-  let clear = 0;
-  let top = 0;
-  for (const node of reading.querySelectorAll('p, h2, li')) {
-    if (!(node instanceof HTMLElement)) continue;
-    for (const box of node.getClientRects()) {
-      if (box.height < 1) continue;
-      if (box.top < view.bottom - 1 && box.bottom > view.bottom + 0.5) {
-        clear = Math.max(clear, view.bottom - box.top + 2);
-      }
-      if (reading.scrollTop > 2 && box.top < view.top - 0.5 && box.bottom > view.top + 1) {
-        top = Math.max(top, box.bottom - view.top + 2);
-      }
-    }
-  }
-  reading.style.setProperty('--clear', `${Math.min(Math.ceil(clear), 72)}px`);
-  reading.style.setProperty('--top', `${Math.min(Math.ceil(top), 72)}px`);
 }
 
 function mount(): void {
@@ -277,18 +252,9 @@ function mount(): void {
   const placeDock = (): void => {
     if (wide.matches) rail.append(dock);
     else app.append(dock);
-    fitReadingEdge();
   };
   wide.addEventListener('change', placeDock);
   placeDock();
-  let edgeFrame = 0;
-  const scheduleEdge = (): void => {
-    cancelAnimationFrame(edgeFrame);
-    edgeFrame = requestAnimationFrame(fitReadingEdge);
-  };
-  reading.addEventListener('scroll', scheduleEdge, { passive: true });
-  window.addEventListener('resize', scheduleEdge);
-  document.fonts.ready.then(scheduleEdge).catch(() => undefined);
   prev.addEventListener('click', () => shiftWeek(-1));
   next.addEventListener('click', () => shiftWeek(1));
   syncWeekUrl();
