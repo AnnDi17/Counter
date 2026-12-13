@@ -105,6 +105,17 @@ export function addWeeks(mondayStart: Date, weeks: number): Date {
   return moscowWallToUtc(shifted.year, shifted.month, shifted.day, 0, 0, 0);
 }
 
+export function addMoscowDays(origin: Date, days: number): Date {
+  const parts = moscowParts(origin);
+  const shifted = shiftCalendar(parts.year, parts.month, parts.day, days);
+  return moscowWallToUtc(shifted.year, shifted.month, shifted.day, parts.hour, parts.minute, parts.second);
+}
+
+export function formatMoscowClock(date: Date): string {
+  const parts = moscowParts(date);
+  return `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
+}
+
 const moscowFormat = new Intl.DateTimeFormat('ru-RU', {
   timeZone: TIME_ZONE,
   year: 'numeric',
