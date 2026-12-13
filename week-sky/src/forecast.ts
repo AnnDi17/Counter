@@ -1,21 +1,14 @@
 import * as Astronomy from 'astronomy-engine';
 import { addMoscowDays, formatMoscowClock, moscowParts } from './clock.ts';
-import type { AngleEvent, IngressEvent, PhaseEvent, StationEvent, WeekSky } from './events.ts';
+import type { AngleEvent, PhaseEvent, StationEvent, WeekSky } from './events.ts';
 import { eclipticOf, signIndex } from './place.ts';
 import {
-  ANGLE_HOLDS,
   BODIES,
-  BODILY,
   NATURE_CLAUSE,
   PHASE_GENITIVE,
-  PHASE_NAME,
   PHASE_SENSE,
-  PHASE_WINDOW,
-  QUIET_DAY,
-  READER_KEY,
   SIGN_IN,
   SIGN_INTO,
-  SIGNS,
   type AspectKind,
   type BodyId,
 } from './lexicon.ts';
@@ -40,9 +33,6 @@ const WEEKDAY_RU: Record<string, string> = {
   Saturday: 'суббота',
   Sunday: 'воскресенье',
 };
-
-const MALEFIC = new Set<BodyId>(['Mars', 'Saturn']);
-const BENEFIC = new Set<BodyId>(['Venus', 'Jupiter']);
 
 const dayMonth = new Intl.DateTimeFormat('ru-RU', {
   timeZone: 'Europe/Moscow',
@@ -77,50 +67,16 @@ const ASPECT_IN: Record<AspectKind, string> = {
   opposition: 'в оппозиции',
 };
 
-const SIGN_READING = [
-  'поворотный: прежний ход не продолжается, неделя сама начинает другое',
-  'устойчивый: держит то, что уже идёт, сдвинуть курс трудно',
-  'двойной: не держит одного курса, к концу занятие уже другое',
-  'поворотный: прежний ход не продолжается, неделя сама начинает другое',
-  'устойчивый: держит то, что уже идёт, сдвинуть курс трудно',
-  'двойной: не держит одного курса, к концу занятие уже другое',
-  'поворотный: прежний ход не продолжается, неделя сама начинает другое',
-  'устойчивый: держит то, что уже идёт, сдвинуть курс трудно',
-  'двойной: не держит одного курса и тянет сразу в две стороны',
-  'поворотный: прежний ход не продолжается, неделя сама начинает другое',
-  'устойчивый: держит то, что уже идёт, сдвинуть курс трудно',
-  'двойной: не держит одного курса, к концу занятие уже другое',
-] as const;
-
-function temperamentSense(sign: number): string {
-  switch (sign % 4) {
-    case 0:
-      return 'день деятельный: хочется начинать и торопить, терпения меньше';
-    case 1:
-      return 'день медленный и конкретный: двигается то, до чего можно дотронуться';
-    case 2:
-      return 'день на разговоры и связи: дело двигается через людей';
-    default:
-      return 'день внутренний: важно то, что чувствуется, а не то, что решено вслух';
-  }
-}
-
-function sunClause(sign: number): string {
-  const where = `Солнце ${SIGN_IN[sign]}`;
-  switch (sign % 4) {
-    case 0:
-      return `${where} держит неделю деятельной: силы на ход есть, усидчивости меньше`;
-    case 1:
-      return `${where} держит неделю медленной и конкретной: сдвигается то, до чего можно дотронуться`;
-    case 2:
-      return `${where} держит неделю на разговорах и связях: дело двигается через людей`;
-    default:
-      return `${where} держит неделю внутренней: решает то, что чувствуется, не то, что сказано вслух`;
-  }
-}
-
 function cap(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function known(body: BodyId): boolean {
+  return NATURE_CLAUSE[body] !== undefined;
+}
+
+function hard(kind: AspectKind): boolean {
+  return kind === 'quadrature' || kind === 'opposition';
 }
 
 function weekdayIn(date: Date): string {
@@ -129,77 +85,147 @@ function weekdayIn(date: Date): string {
   return label;
 }
 
-function placeSentence(sign: number): string {
-  return `Луна ${SIGN_IN[sign]}. ${cap(temperamentSense(sign))}. ${SIGNS[sign].name} — ${SIGN_READING[sign]}.`;
+function partOfDay(date: Date): string {
+  const hour = moscowParts(date).hour;
+  if (hour < 5) return 'Ночью';
+  if (hour < 12) return 'Утром';
+  if (hour < 17) return 'Днём';
+  return 'Вечером';
 }
 
-function naturesOf(event: AngleEvent): string {
-  const clauses = [NATURE_CLAUSE[event.body1], NATURE_CLAUSE[event.body2]].filter((item): item is string => Boolean(item));
-  if (clauses.length === 0) return '';
-  const joined: Partial<Record<BodyId, string>> = {
-    Sun: 'Солнцу',
-    Moon: 'Луне',
-    Venus: 'Венере',
-    Mars: 'Марсу',
-    Jupiter: 'Юпитеру',
-    Saturn: 'Сатурну',
-  };
-  let mercury = '';
-  const other = event.body1 === 'Mercury' ? event.body2 : event.body2 === 'Mercury' ? event.body1 : null;
-  if (other && joined[other]) {
-    mercury = ` Меркурий присоединяется к ${joined[other]} и берёт то же действие.`;
+function elementTone(sign: number): string {
+  switch (sign % 4) {
+    case 0:
+      return 'день тянет начинать и торопить, на одном держаться трудно';
+    case 1:
+      return 'день медленный: сдвигается только то, что уже в руках';
+    case 2:
+      return 'день на разговоры и связи';
+    default:
+      return 'день внутренний: важно то, что чувствуется, а не то, что сказано вслух';
   }
-  return ` ${clauses.join(', ')}.${mercury}`;
+}
+
+function ingressTone(sign: number): string {
+  switch (sign % 4) {
+    case 0:
+      return 'день срывается в спешку';
+    case 1:
+      return 'день становится медленным и конкретным';
+    case 2:
+      return 'день уходит в разговоры и связи';
+    default:
+      return 'день уходит внутрь';
+  }
+}
+
+function contactEffect(other: BodyId, kind: AspectKind): string | null {
+  if (!known(other)) return null;
+  const clash = hard(kind);
+  switch (other) {
+    case 'Saturn':
+      return clash ? 'ход упирается и замедляется' : 'задержка помогает довести дело, а не сорвать его';
+    case 'Mars':
+      return clash ? 'день сталкивается и торопит' : 'трение можно пустить в дело, если не спорить';
+    case 'Jupiter':
+      return clash ? 'расширить не выходит' : 'есть запас, дело идёт легче';
+    case 'Venus':
+      return clash ? 'договориться не выходит' : 'договориться легче';
+    case 'Mercury':
+      return clash ? 'разговоры путаются' : 'договорённости легко переписать';
+    case 'Sun':
+      return clash ? 'дело спорит само с собой' : 'дело выходит на вид';
+    case 'Moon':
+      return clash ? 'день сбивается с хода' : 'день собирается в один ход';
+    default:
+      return null;
+  }
+}
+
+function pairEffect(a: BodyId, b: BodyId, kind: AspectKind): string | null {
+  if (!known(a) || !known(b)) return null;
+  const luminary = a === 'Moon' || a === 'Sun' ? a : b === 'Moon' || b === 'Sun' ? b : null;
+  if (luminary) {
+    const other = a === luminary ? b : a;
+    if (other === 'Sun' || other === 'Moon') return hard(kind) ? 'два света спорят' : 'день собирается в один ход';
+    return contactEffect(other, kind);
+  }
+  const clash = hard(kind);
+  const key = [a, b].sort().join('-');
+  if (key === 'Mars-Mercury') {
+    return clash ? 'планы и разговоры сталкиваются, с наскока не договориться' : 'разговоры подстёгивают дело';
+  }
+  if (key === 'Mercury-Saturn') {
+    return clash ? 'разговоры упираются в задержку' : 'разговоры идут медленно и по делу';
+  }
+  if (key === 'Mars-Venus') {
+    return clash ? 'согласие и напор мешают друг другу' : 'договориться можно, но через давление';
+  }
+  if (key === 'Jupiter-Saturn') {
+    return clash ? 'запас и задержка тянут в разные стороны' : 'запас есть, но ход медленный';
+  }
+  if (key === 'Mars-Saturn') {
+    return clash ? 'напор упирается в задержку' : 'напор идёт через терпение';
+  }
+  if (key === 'Jupiter-Mars') {
+    return clash ? 'размах срывается в столкновение' : 'размах есть, и он торопит';
+  }
+  if (key === 'Jupiter-Venus') {
+    return clash ? 'согласие и размах не сходятся' : 'и согласие, и запас на одной стороне';
+  }
+  if (key === 'Mercury-Venus') {
+    return clash ? 'слова и согласие расходятся' : 'договориться словами легко';
+  }
+  if (key === 'Mercury-Jupiter') {
+    return clash ? 'разговоры обещают больше, чем выходит' : 'разговоры расширяют дело';
+  }
+  if (key === 'Saturn-Venus') {
+    return clash ? 'согласие даётся тяжело' : 'согласие медленное, но держится';
+  }
+  return clash
+    ? `${BODIES[a].name} и ${BODIES[b].name} мешают друг другу`
+    : `${BODIES[a].name} и ${BODIES[b].name} тянут в одну сторону`;
 }
 
 export function angleSentence(event: AngleEvent, clock: string | null, when?: string): string {
   const who = `${BODIES[event.body1].name} и ${BODIES[event.body2].name}`;
-  const opener = when ? `${when.charAt(0).toUpperCase()}${when.slice(1)} ` : '';
-  let sense: string;
-  if (event.kind === 'conjunction' && event.caption === BODILY) {
-    sense = `${opener}${who} сходятся в одном градусе и по одну сторону эклиптики, поэтому действуют как одно тело.`;
-  } else if (event.kind === 'conjunction') {
-    sense = `${opener}${who} сходятся в одном градусе.`;
-  } else if (event.kind === 'sextile' || event.kind === 'trine') {
-    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки одного рода, поэтому их действие складывается в одну сторону.`;
-  } else {
-    sense = `${opener}${who} ${ASPECT_IN[event.kind]}. Знаки разного рода, поэтому их действие в одну сторону не складывается.`;
-  }
+  const opener = when ? `${cap(when)} ` : '';
+  const effect = pairEffect(event.body1, event.body2, event.kind);
   const timed = clock ? ` Точный миг в ${clock}.` : '';
-  return `${sense}${naturesOf(event)}${timed}`;
+  if (!effect) return `${opener}${who} ${ASPECT_IN[event.kind]}.${timed}`;
+  return `${opener}${who}: ${effect}.${timed}`;
 }
 
-function ingressSentence(event: IngressEvent): string {
-  const clock = formatMoscowClock(event.time);
-  const sign = SIGNS[event.signIndex];
-  if (event.body === 'Moon') {
-    return `Луна входит ${SIGN_INTO[event.signIndex]}. ${cap(temperamentSense(event.signIndex))}. ${sign.name} — ${SIGN_READING[event.signIndex]}. Точный миг в ${clock}.`;
+function stationLife(event: StationEvent): string {
+  const forward = event.speed === 'grows';
+  switch (event.body) {
+    case 'Saturn':
+      return forward ? 'то, что долго стояло, начинает двигаться, медленно' : 'то, что еле двигалось, снова встаёт';
+    case 'Jupiter':
+      return forward ? 'запас снова растёт, делу просторнее' : 'размах останавливается, на этой неделе шире не станет';
+    case 'Mercury':
+      return forward ? 'разговоры снова идут вперёд' : 'сообщения и договорённости путаются и возвращаются';
+    case 'Venus':
+      return forward ? 'договориться снова легче' : 'согласие застревает';
+    case 'Mars':
+      return forward ? 'напор возвращается' : 'напор спадает';
+    default:
+      return forward ? 'ход снова вперёд' : 'ход снова назад';
   }
-  const retro = event.direction === 'retrograde' ? ' Движение попятное, поэтому вход идёт вспять.' : '';
-  return `${BODIES[event.body].name} входит ${SIGN_INTO[event.signIndex]}. ${cap(temperamentSense(event.signIndex))}. ${sign.name} — ${SIGN_READING[event.signIndex]}.${retro} Точный миг в ${clock}.`;
 }
 
-function phaseTitle(quarter: PhaseEvent['quarter']): string {
-  const name = PHASE_NAME[quarter];
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
-function phaseSentence(event: PhaseEvent): string {
-  const clock = formatMoscowClock(event.time);
-  return `${phaseTitle(event.quarter)}. С этой фазы ${PHASE_SENSE[event.quarter]}, и это сильнее, чем до неё. ${PHASE_WINDOW} Точный миг в ${clock}.`;
-}
-
-function classical(body: BodyId): boolean {
-  return NATURE_CLAUSE[body] !== undefined;
-}
-
-function stationSentence(event: StationEvent): string {
-  const clock = formatMoscowClock(event.time);
-  const sense =
-    event.speed === 'falls'
-      ? 'после стояния слабее: собственное движение убывает'
-      : 'после стояния сильнее: собственное движение прибывает';
-  return `${BODIES[event.body].name} стоит и ${sense}. Точный миг в ${clock}.`;
+function phaseBeat(event: PhaseEvent): string {
+  const when = partOfDay(event.time);
+  switch (event.quarter) {
+    case 0:
+      return `${when} неделя переключается: с этого часа новое получает ход.`;
+    case 1:
+      return `${when} начатое упирается и само не дойдёт.`;
+    case 2:
+      return `${when} то, что шло, видно целиком. Это верх, не старт.`;
+    default:
+      return `${when} время закрывать начатое, не открывать новое.`;
+  }
 }
 
 function quarterAt(instant: Date): 0 | 1 | 2 | 3 {
@@ -215,40 +241,10 @@ function quarterAt(instant: Date): 0 | 1 | 2 | 3 {
   return prev.quarter as 0 | 1 | 2 | 3;
 }
 
-function otherBody(event: AngleEvent): BodyId | null {
-  if (event.body1 !== 'Sun' && event.body1 !== 'Moon') return event.body1;
-  if (event.body2 !== 'Sun' && event.body2 !== 'Moon') return event.body2;
-  return null;
-}
-
-function luminaryWith(angles: readonly AngleEvent[], kinds: Set<BodyId>): AngleEvent | null {
-  const found = angles
-    .filter((event) => {
-      const other = otherBody(event);
-      return other !== null && kinds.has(other);
-    })
-    .sort((a, b) => a.time.getTime() - b.time.getTime());
-  return found[0] ?? null;
-}
-
-function seasonLines(sky: WeekSky): string[] {
-  const sun = sky.positions.find((row) => row.body === 'Sun');
-  if (!sun) throw new Error('нет Солнца');
-  const ingresses = sky.ingresses.filter((event) => event.body === 'Sun').sort((a, b) => a.time.getTime() - b.time.getTime());
-  if (ingresses.length === 0) {
-    const sign = SIGNS[sun.signIndex];
-    return [`${sign.name} — ${SIGN_READING[sun.signIndex]}.`];
-  }
-  const lines = [
-    `До входа Солнца сезон держит ${SIGNS[sun.signIndex].name}: ${temperamentSense(sun.signIndex)}. ${SIGN_READING[sun.signIndex]}.`,
-  ];
-  for (const event of ingresses) {
-    const sign = SIGNS[event.signIndex];
-    lines.push(
-      `${cap(weekdayIn(event.time))} Солнце входит ${SIGN_INTO[event.signIndex]}. ${cap(temperamentSense(event.signIndex))}. ${sign.name} — ${SIGN_READING[event.signIndex]}.`,
-    );
-  }
-  return lines;
+function weekCourse(sign: number): string {
+  if (sign % 3 === 0) return 'Неделя сама поворачивает.';
+  if (sign % 3 === 1) return 'Неделя держит уже взятый курс.';
+  return 'Неделя не держит одного курса.';
 }
 
 function weekVerdict(sky: WeekSky): string {
@@ -268,18 +264,99 @@ function weekVerdict(sky: WeekSky): string {
     const next = later[0];
     moon = `до ${PHASE_GENITIVE[next.quarter]} ${weekdayIn(next.time)} ${PHASE_SENSE[quarterAt(sky.start)]}. С ${PHASE_GENITIVE[next.quarter]} ${PHASE_SENSE[next.quarter]}`;
   }
-  const turn = sky.ingresses.find((event) => event.body === 'Sun');
-  const sunLine = turn
-    ? `До входа ${sunClause(sun.signIndex)}. С ${weekdayIn(turn.time)} ${sunClause(turn.signIndex)}`
-    : sunClause(sun.signIndex);
-  return `Вывод. ${cap(moon)}. ${sunLine}.`;
+  const turns = sky.stations
+    .filter((event) => event.body === 'Saturn' || event.body === 'Jupiter')
+    .sort((a, b) => a.time.getTime() - b.time.getTime())
+    .map((event) => `${cap(weekdayIn(event.time))} ${stationLife(event)}.`);
+  return [`Вывод. ${cap(moon)}.`, weekCourse(sun.signIndex), ...turns].join(' ');
 }
 
-function moonLines(sky: WeekSky): string[] {
-  const later = sky.phases.filter((event) => event.time.getTime() > sky.start.getTime());
-  const atStart = sky.phases.filter((event) => event.time.getTime() <= sky.start.getTime());
-  if (later.length === 0 && atStart.length === 0) return [];
-  return [PHASE_WINDOW];
+interface Beat {
+  time: number;
+  weight: number;
+  text: string;
+}
+
+function nearPhase(sky: WeekSky, time: number): boolean {
+  return sky.phases.some((event) => Math.abs(event.time.getTime() - time) < 3 * 60 * 60 * 1000);
+}
+
+function aspectWeight(event: AngleEvent): number {
+  const moon = event.body1 === 'Moon' || event.body2 === 'Moon';
+  const sun = event.body1 === 'Sun' || event.body2 === 'Sun';
+  const other = event.body1 === 'Moon' || event.body1 === 'Sun' ? event.body2 : event.body1;
+  if (moon || sun) {
+    if (other === 'Saturn' || other === 'Mars') return hard(event.kind) ? 80 : 25;
+    if (event.kind === 'conjunction') return 70;
+    if (hard(event.kind)) return 55;
+    return 30;
+  }
+  if (hard(event.kind) && (event.body1 === 'Mars' || event.body2 === 'Mars' || event.body1 === 'Saturn' || event.body2 === 'Saturn')) {
+    return 40;
+  }
+  return hard(event.kind) ? 35 : 20;
+}
+
+function luminaryLabel(event: AngleEvent): string | null {
+  if (event.body1 === 'Moon' || event.body2 === 'Moon') return 'Луна';
+  if (event.body1 === 'Sun' || event.body2 === 'Sun') return 'Солнце';
+  return null;
+}
+
+function otherBody(event: AngleEvent, label: string): BodyId {
+  if (label === 'Луна') return event.body1 === 'Moon' ? event.body2 : event.body1;
+  return event.body1 === 'Sun' ? event.body2 : event.body1;
+}
+
+function dayBeats(sky: WeekSky, dayStart: Date): Beat[] {
+  const key = dayKey(dayStart);
+  const beats: Beat[] = [];
+  for (const event of sky.phases) {
+    if (dayKey(event.time) !== key) continue;
+    beats.push({ time: event.time.getTime(), weight: 100, text: phaseBeat(event) });
+  }
+  for (const event of sky.stations) {
+    if (dayKey(event.time) !== key || !known(event.body)) continue;
+    const weight = event.body === 'Saturn' || event.body === 'Jupiter' ? 90 : 50;
+    beats.push({
+      time: event.time.getTime(),
+      weight,
+      text: `${partOfDay(event.time)} ${BODIES[event.body].name}: ${stationLife(event)}.`,
+    });
+  }
+  for (const event of sky.ingresses) {
+    if (dayKey(event.time) !== key || event.body !== 'Moon') continue;
+    beats.push({
+      time: event.time.getTime(),
+      weight: 60,
+      text: `${partOfDay(event.time)} Луна переходит ${SIGN_INTO[event.signIndex]}: ${ingressTone(event.signIndex)}.`,
+    });
+  }
+  for (const event of sky.angles) {
+    if (dayKey(event.time) !== key || !known(event.body1) || !known(event.body2)) continue;
+    const lights =
+      (event.body1 === 'Sun' && event.body2 === 'Moon') || (event.body2 === 'Sun' && event.body1 === 'Moon');
+    if (lights && nearPhase(sky, event.time.getTime())) continue;
+    const effect = pairEffect(event.body1, event.body2, event.kind);
+    if (!effect) continue;
+    const who = luminaryLabel(event);
+    const text = who
+      ? `${partOfDay(event.time)} ${who} и ${BODIES[otherBody(event, who)].name}: ${effect}.`
+      : `${partOfDay(event.time)} ${effect}.`;
+    beats.push({ time: event.time.getTime(), weight: aspectWeight(event), text });
+  }
+  return beats;
+}
+
+function dayLines(sky: WeekSky, dayStart: Date): string[] {
+  const beats = dayBeats(sky, dayStart);
+  if (beats.length === 0) {
+    const sign = signIndex(eclipticOf('Moon', dayStart).lon);
+    return [`Луна ${SIGN_IN[sign]}. ${cap(elementTone(sign))}.`];
+  }
+  const chosen = [...beats].sort((a, b) => b.weight - a.weight || a.time - b.time).slice(0, 3);
+  chosen.sort((a, b) => a.time - b.time);
+  return chosen.map((beat) => beat.text);
 }
 
 function rangeLabel(start: Date): string {
@@ -300,47 +377,11 @@ function dayLabel(date: Date): string {
 }
 
 export function composeForecast(sky: WeekSky): WeekReading {
-  const lead = [weekVerdict(sky), READER_KEY, ...seasonLines(sky), ...moonLines(sky)];
-  const sunMoon = sky.angles
-    .filter((event) => event.body1 === 'Sun' && event.body2 === 'Moon')
-    .sort((a, b) => a.time.getTime() - b.time.getTime());
-  for (const event of sunMoon) lead.push(angleSentence(event, null, weekdayIn(event.time)));
-  if (sunMoon.length > 0) lead.push(ANGLE_HOLDS);
-  for (const event of [luminaryWith(sky.angles, MALEFIC), luminaryWith(sky.angles, BENEFIC)]) {
-    if (event) lead.push(angleSentence(event, null, weekdayIn(event.time)));
-  }
-
+  const lead = [weekVerdict(sky)];
   const days: DayReading[] = [];
-  let previousSign: number | null = null;
   for (let index = 0; index < 7; index += 1) {
     const dayStart = addMoscowDays(sky.start, index);
-    const key = dayKey(dayStart);
-    const moonSign = signIndex(eclipticOf('Moon', dayStart).lon);
-    const timed: { time: number; text: string }[] = [];
-    for (const event of sky.ingresses) {
-      if (dayKey(event.time) === key && classical(event.body)) timed.push({ time: event.time.getTime(), text: ingressSentence(event) });
-    }
-    for (const event of sky.angles) {
-      if (dayKey(event.time) === key && classical(event.body1) && classical(event.body2)) {
-        timed.push({ time: event.time.getTime(), text: angleSentence(event, formatMoscowClock(event.time)) });
-      }
-    }
-    for (const event of sky.phases) {
-      if (dayKey(event.time) === key) timed.push({ time: event.time.getTime(), text: phaseSentence(event) });
-    }
-    for (const event of sky.stations) {
-      if (dayKey(event.time) === key && classical(event.body)) timed.push({ time: event.time.getTime(), text: stationSentence(event) });
-    }
-    timed.sort((a, b) => a.time - b.time);
-    const morning =
-      previousSign === moonSign
-        ? `Утром Луна всё ещё ${SIGN_IN[moonSign]}: ${temperamentSense(moonSign)}.`
-        : `Утром ${placeSentence(moonSign)}`;
-    previousSign = moonSign;
-    const lines = [morning, ...timed.map((item) => item.text)];
-    if (timed.length === 0) lines.push(QUIET_DAY);
-    days.push({ label: dayLabel(dayStart), lines });
+    days.push({ label: dayLabel(dayStart), lines: dayLines(sky, dayStart) });
   }
-
   return { range: rangeLabel(sky.start), lead, days };
 }
