@@ -3,14 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#efeff3" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0e3d68" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e3d68" media="(prefers-color-scheme: dark)">
   <title>Прогноз на неделю</title>
-  <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+  <link rel="preconnect" href="https://telegram.org">
+  <script src="https://telegram.org/js/telegram-web-app.js?65" defer></script>
   <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-  <main id="app" class="stack"></main>
+  <a class="skip" href="#reading">К чтению</a>
+  <main id="app" class="sheet"></main>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>
