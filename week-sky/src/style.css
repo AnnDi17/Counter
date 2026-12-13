@@ -31,10 +31,18 @@
   --read-muted: var(--tg-theme-hint-color, var(--muted));
   --read-action: var(--tg-theme-button-color, var(--enamel));
   --read-action-ink: var(--tg-theme-button-text-color, var(--enamel-ink));
-  --inset-top: var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px));
-  --inset-right: var(--tg-content-safe-area-inset-right, env(safe-area-inset-right, 0px));
-  --inset-bottom: var(--tg-content-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-  --inset-left: var(--tg-content-safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sa-top: var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sa-right: var(--tg-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --sa-bottom: var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sa-left: var(--tg-safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --csa-top: var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --csa-right: var(--tg-content-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --csa-bottom: var(--tg-content-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --csa-left: var(--tg-content-safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --inset-top: max(var(--sa-top), var(--csa-top));
+  --inset-right: max(var(--sa-right), var(--csa-right));
+  --inset-bottom: max(var(--sa-bottom), var(--csa-bottom));
+  --inset-left: max(var(--sa-left), var(--csa-left));
   color-scheme: light;
 }
 
@@ -127,7 +135,7 @@ p {
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: min(40rem, 100%);
   height: 100%;
-  height: 100dvh;
+  height: var(--tg-viewport-stable-height, 100dvh);
   margin: 0 auto;
 }
 
@@ -436,7 +444,8 @@ summary:focus-visible,
   }
 
   html {
-    scroll-padding-bottom: 32px;
+    scroll-padding-top: calc(16px + var(--inset-top));
+    scroll-padding-bottom: calc(32px + var(--inset-bottom));
   }
 
   .sheet {
@@ -444,14 +453,14 @@ summary:focus-visible,
     grid-template-rows: auto;
     column-gap: 4rem;
     align-items: start;
-    width: min(1120px, calc(100% - 64px));
+    width: min(1120px, calc(100% - 64px - var(--inset-left) - var(--inset-right)));
     height: auto;
-    margin: 32px auto 48px;
+    margin: calc(32px + var(--inset-top)) auto calc(48px + var(--inset-bottom));
   }
 
   .rail {
     position: sticky;
-    top: 32px;
+    top: calc(32px + var(--inset-top));
     align-self: start;
   }
 
